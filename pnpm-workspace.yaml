@@ -1,0 +1,18 @@
+packages:
+  - api
+
+# Composer/alchemy require one effect version across the tree (see
+# @prisma/composer's docs): pin the whole effect constellation.
+overrides:
+  "effect": "4.1.4"
+  "@effect/platform-bun": "4.1.4"
+  "@effect/platform-node": "4.1.4"
+  "@effect/platform-node-shared": "4.1.4"
+
+# Dependencies whose install scripts pnpm may run (native binaries the
+# toolchain needs; everything else stays unbuilt).
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': true
+  esbuild: true
+  unrs-resolver: true
