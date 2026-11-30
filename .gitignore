@@ -1,3 +1,5 @@
 .DS_Store
 .prisma-composer/
 .alchemy/
+node_modules/
+api/node_modules/

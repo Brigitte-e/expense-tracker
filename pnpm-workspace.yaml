@@ -1,6 +1,10 @@
 packages:
   - api
 
+# Each package keeps its own lockfile and node_modules (api/ is installed
+# and managed on its own, not hoisted into the root store).
+sharedWorkspaceLockfile: false
+
 # Composer/alchemy require one effect version across the tree (see
 # @prisma/composer's docs): pin the whole effect constellation.
 overrides:
@@ -16,3 +20,11 @@ allowBuilds:
   '@scarf/scarf': true
   esbuild: true
   unrs-resolver: true
+
+minimumReleaseAgeExclude:
+  - "@prisma/management-api-sdk@1.107.0"
+  - bare-buffer@3.7.4
+  - bare-events@2.10.2
+  - bare-fs@4.8.8
+  - temporal-polyfill@1.0.9
+  - temporal-utils@1.0.5
