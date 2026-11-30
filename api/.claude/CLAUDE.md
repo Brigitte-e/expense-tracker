@@ -43,12 +43,12 @@ Provide these variables in a local `.env` file:
 ```bash
 DATABASE_URL=postgresql://...
 JWT_SECRET=<a private secret>
-PORT=3000
+PORT=3001
 ```
 
 - `DATABASE_URL` is required by `src/prisma/db.ts` and `prisma.config.ts`.
 - `JWT_SECRET` is used by the auth module and falls back to `dev-secret` in development code. Do not rely on or commit that fallback for deployed environments.
-- `PORT` defaults to `3000`.
+- `PORT` defaults to `3001`.
 
 ## Architecture
 
@@ -171,7 +171,7 @@ Conventions:
 
 Run the server and open:
 
-- Swagger UI: `http://localhost:3000/docs`
+- Swagger UI: `http://localhost:3001/docs`
 - Bearer auth: obtain a token from `POST /auth/register` or `POST /auth/login`, then use the Swagger authorize dialog.
 
 ## graphify

@@ -196,12 +196,12 @@ The Swagger document is generated from NestJS controller and DTO metadata in `ma
 ```bash
 DATABASE_URL=postgresql://...
 JWT_SECRET=<a private secret>
-PORT=3000
+PORT=3001
 ```
 
 - `DATABASE_URL` is required by `src/prisma/db.ts` and `prisma.config.ts`.
 - `JWT_SECRET` secures tokens and falls back to `dev-secret` only in development code.
-- `PORT` defaults to `3000`.
+- `PORT` defaults to `3001`.
 
 ## Known constraints
 

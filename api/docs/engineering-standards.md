@@ -150,12 +150,12 @@ Provide local environment variables in `.env`:
 ```bash
 DATABASE_URL=postgresql://...
 JWT_SECRET=<a private secret>
-PORT=3000
+PORT=3001
 ```
 
 - `DATABASE_URL` is required by `src/prisma/db.ts` and `prisma.config.ts`.
 - `JWT_SECRET` is used by authentication and falls back to `dev-secret` only in development code. Do not rely on or commit that fallback.
-- `PORT` defaults to `3000`.
+- `PORT` defaults to `3001`.
 
 ## Pull request checklist
 

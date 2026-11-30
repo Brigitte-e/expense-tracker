@@ -27,7 +27,7 @@ Create a local `.env` file in the repository root:
 ```bash
 DATABASE_URL=postgresql://<user>:<password>@<host>:<port>/<database>
 JWT_SECRET=<a-private-secret-at-least-32-characters>
-PORT=3000
+PORT=3001
 ```
 
 Environment variables:
@@ -36,7 +36,7 @@ Environment variables:
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection used by the Prisma 8 ORM contract/runtime | Required |
 | `JWT_SECRET` | JWT signing and verification secret | Development-only fallback `dev-secret` |
-| `PORT` | HTTP listen port | `3000` |
+| `PORT` | HTTP listen port | `3001` |
 
 Never commit `.env`, database credentials, or JWT secrets.
 
@@ -84,8 +84,8 @@ pnpm start:dev
 
 The API starts at:
 
-- API: `http://localhost:3000`
-- Swagger: `http://localhost:3000/docs`
+- API: `http://localhost:3001`
+- Swagger: `http://localhost:3001/docs`
 
 Other startup modes:
 
@@ -101,7 +101,7 @@ pnpm start:prod
 
 1. Confirm PostgreSQL is reachable with `DATABASE_URL`.
 2. Start the API.
-3. Open `http://localhost:3000/docs`.
+3. Open `http://localhost:3001/docs`.
 4. Call `POST /auth/register` to create a user and receive a bearer token.
 5. In Swagger, authorize with that token.
 6. Call `GET /auth/me` and an account or statistics endpoint.

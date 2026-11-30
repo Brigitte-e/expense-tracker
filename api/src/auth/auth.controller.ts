@@ -6,8 +6,16 @@ import {
   HttpStatus,
   Post,
 } from '@nestjs/common';
-import { ApiBody } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import type { AuthUser, PublicUser } from './auth-user';
+import { AuthTokenDto, PublicUserDto } from './auth.dto';
 import { AuthService, type AuthTokenResponse } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { CredentialsDto, ParseCredentialsPipe } from './parse-credentials.pipe';
@@ -21,6 +29,9 @@ export class AuthController {
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @ApiBody({ type: CredentialsDto })
+  @ApiCreatedResponse({ type: AuthTokenDto })
+  @ApiBadRequestResponse({ description: 'Invalid email or password' })
+  @ApiConflictResponse({ description: 'Email already registered' })
   register(
     @Body(ParseCredentialsPipe) dto: CredentialsDto,
   ): Promise<AuthTokenResponse> {
@@ -31,6 +42,9 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiBody({ type: CredentialsDto })
+  @ApiOkResponse({ type: AuthTokenDto })
+  @ApiBadRequestResponse({ description: 'Invalid email or password' })
+  @ApiUnauthorizedResponse({ description: 'Wrong email or password' })
   login(
     @Body(ParseCredentialsPipe) dto: CredentialsDto,
   ): Promise<AuthTokenResponse> {
@@ -38,6 +52,8 @@ export class AuthController {
   }
 
   @Get('me')
+  @ApiOkResponse({ type: PublicUserDto })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
   me(@CurrentUser() user: AuthUser): Promise<PublicUser> {
     return this.authService.me(user.id);
   }

@@ -1,0 +1,5 @@
+.next
+src/lib/api/generated
+pnpm-lock.yaml
+.claude
+AGENTS.md

@@ -6,8 +6,8 @@ _Last reviewed: 2026-11-25_
 
 | Environment | URL | Purpose | Access |
 |---|---|---|---|
-| Local | `http://localhost:3000` | Development | Developer |
-| Swagger | `http://localhost:3000/docs` | API documentation and manual testing | Developer |
+| Local | `http://localhost:3001` | Development | Developer |
+| Swagger | `http://localhost:3001/docs` | API documentation and manual testing | Developer |
 | Deployed environments | _Confirm configured hostnames in deployment configuration_ | Shared or production API | Team-controlled |
 
 ## Prerequisites
@@ -19,12 +19,12 @@ Required environment variables:
 ```bash
 DATABASE_URL=postgresql://...
 JWT_SECRET=<a private secret>
-PORT=3000
+PORT=3001
 ```
 
 - `DATABASE_URL` is required for database startup and Prisma contract operations.
 - `JWT_SECRET` signs and verifies authentication tokens. The development fallback is `dev-secret`; never use or deploy that fallback.
-- `PORT` defaults to `3000`.
+- `PORT` defaults to `3001`.
 - Do not commit `.env`, secrets, database URLs, bearer tokens, or financial export contents.
 
 ## Local startup
@@ -36,8 +36,8 @@ pnpm start:dev
 
 Expected local endpoints:
 
-- API: `http://localhost:3000`
-- Swagger: `http://localhost:3000/docs`
+- API: `http://localhost:3001`
+- Swagger: `http://localhost:3001/docs`
 
 Stop the process with `Ctrl+C`.
 
@@ -120,7 +120,7 @@ Run `pnpm test:e2e` when HTTP wiring or application startup behavior may be affe
 ## Manual API verification
 
 1. Start the server.
-2. Open `http://localhost:3000/docs`.
+2. Open `http://localhost:3001/docs`.
 3. Call `POST /auth/register` or `POST /auth/login`.
 4. Copy the returned access token.
 5. In Swagger, use the bearer authorize dialog and paste the token.
