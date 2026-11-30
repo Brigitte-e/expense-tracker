@@ -7,10 +7,16 @@ import { type } from "arktype";
 import { appData } from "./data.mjs";
 
 export default compute({
-  name: "expense-tracker-api",
+  name: "api",
   deps: { db: postgres(appData) },
   input: type({ jwtSecret: secretString() }),
-  // `nest build` emits dist/; composer-main.mjs (copied from src/ as a Nest
-  // asset) reads load()/input() and then boots dist/main.js.
-  build: node({ module: import.meta.url, dir: "dist", entry: "composer-main.mjs" }),
+  // `nest build` emits api/dist; this module lives in src/, so the built
+  // tree is one level up. composer-main.mjs (copied from src/ as a Nest
+  // asset, like this file) reads load()/input() and boots dist/main.js.
+  build: node({
+    module: import.meta.url,
+    dir: "../dist",
+    entry: "composer-main.mjs",
+    dependencies: "external",
+  }),
 });

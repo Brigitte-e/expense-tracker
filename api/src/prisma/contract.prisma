@@ -22,7 +22,7 @@ enum TransactionType {
 }
 
 model User {
-  id           Uuid              @id @default(uuid())
+  id           Uuid              @id @onCreate(uuid())
   email        String            @unique
   passwordHash String
   createdAt    TimestamptzString @default(now())
@@ -37,7 +37,7 @@ model User {
 }
 
 model Account {
-  id        Uuid              @id @default(uuid())
+  id        Uuid              @id @onCreate(uuid())
   name      String
   bank      Bank
   currency  String
@@ -52,7 +52,7 @@ model Account {
 }
 
 model Category {
-  id        Uuid              @id @default(uuid())
+  id        Uuid              @id @onCreate(uuid())
   name      String
   createdAt TimestamptzString @default(now())
 
@@ -66,7 +66,7 @@ model Category {
 }
 
 model CategoryRule {
-  id       Uuid   @id @default(uuid())
+  id       Uuid   @id @onCreate(uuid())
   pattern  String
   priority Int    @default(0)
 
@@ -80,7 +80,7 @@ model CategoryRule {
 }
 
 model Import {
-  id        Uuid              @id @default(uuid())
+  id        Uuid              @id @onCreate(uuid())
   fileName  String
   bank      Bank
   status    ImportStatus
@@ -95,11 +95,11 @@ model Import {
 }
 
 model Transaction {
-  id              Uuid              @id @default(uuid())
+  id              Uuid              @id @onCreate(uuid())
   date            TimestamptzString
   description     String
   merchant        String?
-  amount          Numeric(19, 4)
+  amount          NumericString(19, 4)
   currency        String
   type            TransactionType
   transactionHash String            @unique
@@ -117,6 +117,6 @@ model Transaction {
 
   @@index([userId, date])
   @@index([accountId, date])
-  @@check(expression: "amount > 0", name: "transaction_amount_positive")
+  @@check(expression: sql`amount > 0`, name: "transaction_amount_positive")
   @@map("transactions")
 }

@@ -4,7 +4,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": ["prisma/**/*.json", "composer-main.mjs"],
+    "assets": ["prisma/**/*.json", "composer-main.mjs", "service.mjs", "data.mjs"],
     "watchAssets": true
   }
 }

@@ -1,11 +1,11 @@
 import 'dotenv/config';
 import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
 
-// Prisma 8 CLI expects definePrismaConfig's `$prismaConfig` marker.
-// `@prisma/cli-engine` only exposes ESM `import` and cannot be loaded
-// while this config is evaluated.
-export default Object.freeze({
-  $prismaConfig: 1,
+// Prisma 8 ORM config for the api app: contract emit and migrations run from
+// api/. The Composer app root (../module.mjs) points its postgres() resource
+// at this file so the deploy's migration step finds migrations/.
+export default definePrismaConfig({
   orm: ormConfig({
     contract: './src/prisma/contract.prisma',
     db: {

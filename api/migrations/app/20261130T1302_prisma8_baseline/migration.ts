@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/0ed485141b16a68ce5351584e26e80ffead8281b42182cf10fd7d890c23f85ad/contract';
-import endContract from '../../snapshots/0ed485141b16a68ce5351584e26e80ffead8281b42182cf10fd7d890c23f85ad/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb/contract';
+import endContract from '../../snapshots/cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -9,6 +9,7 @@ import {
   fn,
   lit,
   primaryKey,
+  sql,
 } from '@prisma/orm-postgres/migration';
 
 export default class M extends Migration<never, End> {
@@ -24,7 +25,7 @@ export default class M extends Migration<never, End> {
           col('bank', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
           col('createdAt', 'timestamptz', {
             notNull: true,
-            default: fn('now()'),
+            default: fn(sql`now()`),
             codecRef: { codecId: 'pg/timestamptz-string@1' },
           }),
           col('currency', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
@@ -36,7 +37,7 @@ export default class M extends Migration<never, End> {
           primaryKey(['id']),
           checkExpression(
             'accounts_bank_check_e33cab2d',
-            "\"bank\" IN ('REVOLUT', 'MONOBANK', 'PRIVAT')",
+            sql`"bank" IN ('REVOLUT', 'MONOBANK', 'PRIVAT')`,
           ),
         ],
       }),
@@ -46,7 +47,7 @@ export default class M extends Migration<never, End> {
         columns: [
           col('createdAt', 'timestamptz', {
             notNull: true,
-            default: fn('now()'),
+            default: fn(sql`now()`),
             codecRef: { codecId: 'pg/timestamptz-string@1' },
           }),
           col('id', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
@@ -78,7 +79,7 @@ export default class M extends Migration<never, End> {
           col('bank', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
           col('createdAt', 'timestamptz', {
             notNull: true,
-            default: fn('now()'),
+            default: fn(sql`now()`),
             codecRef: { codecId: 'pg/timestamptz-string@1' },
           }),
           col('fileName', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
@@ -90,11 +91,11 @@ export default class M extends Migration<never, End> {
           primaryKey(['id']),
           checkExpression(
             'imports_bank_check_e33cab2d',
-            "\"bank\" IN ('REVOLUT', 'MONOBANK', 'PRIVAT')",
+            sql`"bank" IN ('REVOLUT', 'MONOBANK', 'PRIVAT')`,
           ),
           checkExpression(
             'imports_status_check_48358bb5',
-            "\"status\" IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED')",
+            sql`"status" IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED')`,
           ),
         ],
       }),
@@ -110,7 +111,7 @@ export default class M extends Migration<never, End> {
           col('categoryId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
           col('createdAt', 'timestamptz', {
             notNull: true,
-            default: fn('now()'),
+            default: fn(sql`now()`),
             codecRef: { codecId: 'pg/timestamptz-string@1' },
           }),
           col('currency', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
@@ -128,8 +129,8 @@ export default class M extends Migration<never, End> {
         ],
         constraints: [
           primaryKey(['id']),
-          checkExpression('transaction_amount_positive_2612d8b9', 'amount > 0'),
-          checkExpression('transactions_type_check_5d925dfc', "\"type\" IN ('INCOME', 'EXPENSE')"),
+          checkExpression('transaction_amount_positive_2612d8b9', sql`amount > 0`),
+          checkExpression('transactions_type_check_5d925dfc', sql`"type" IN ('INCOME', 'EXPENSE')`),
         ],
       }),
       this.createTable({
@@ -138,7 +139,7 @@ export default class M extends Migration<never, End> {
         columns: [
           col('createdAt', 'timestamptz', {
             notNull: true,
-            default: fn('now()'),
+            default: fn(sql`now()`),
             codecRef: { codecId: 'pg/timestamptz-string@1' },
           }),
           col('email', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
