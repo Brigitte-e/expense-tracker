@@ -64,7 +64,7 @@ export const TransactionsControllerCreateBody = zod.object({
   "merchant": zod.string().nullish(),
   "amount": zod.number().gt(transactionsControllerCreateBodyAmountExclusiveMin).max(transactionsControllerCreateBodyAmountMax),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid()
+  "currency": zod.string().describe('ISO 4217 code')
 })
 
 export const TransactionsControllerCreateResponse = zod.object({
@@ -112,7 +112,8 @@ export const TransactionsControllerUpdateBody = zod.object({
   "merchant": zod.string().nullish(),
   "amount": zod.number().gt(transactionsControllerUpdateBodyAmountExclusiveMin).max(transactionsControllerUpdateBodyAmountMax),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid()
+  "accountId": zod.uuid(),
+  "currency": zod.string().nullish().describe('ISO 4217 code. Only used in the manual account.')
 })
 
 export const TransactionsControllerUpdateResponse = zod.object({

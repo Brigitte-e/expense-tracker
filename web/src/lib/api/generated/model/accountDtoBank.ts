@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.0.1
  */
 
-export type AccountDtoBank = typeof AccountDtoBank[keyof typeof AccountDtoBank];
+/**
+ * @nullable
+ */
+export type AccountDtoBank = typeof AccountDtoBank[keyof typeof AccountDtoBank] | null;
 
 
 export const AccountDtoBank = {

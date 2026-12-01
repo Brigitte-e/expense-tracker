@@ -1,5 +1,8 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
-import type { TransactionInput } from './interfaces/transaction.interface';
+import type {
+  CreateTransactionInput,
+  UpdateTransactionInput,
+} from './interfaces/transaction.interface';
 import {
   isTransactionType,
   MAX_AMOUNT,
@@ -8,22 +11,56 @@ import {
 import { parseDateOnly, UUID } from './parse-transaction-filters.pipe';
 
 @Injectable()
-export class ParseTransactionInputPipe implements PipeTransform<
+export class ParseCreateTransactionPipe implements PipeTransform<
   unknown,
-  TransactionInput
+  CreateTransactionInput
 > {
-  transform(body: unknown): TransactionInput {
-    return parseTransactionInput(body);
+  transform(body: unknown): CreateTransactionInput {
+    return parseCreateTransaction(body);
   }
 }
 
-export function parseTransactionInput(body: unknown): TransactionInput {
+@Injectable()
+export class ParseUpdateTransactionPipe implements PipeTransform<
+  unknown,
+  UpdateTransactionInput
+> {
+  transform(body: unknown): UpdateTransactionInput {
+    return parseUpdateTransaction(body);
+  }
+}
+
+export function parseCreateTransaction(body: unknown): CreateTransactionInput {
+  const record = readRecord(body);
+  return { ...readFields(record), currency: readCurrency(record.currency) };
+}
+
+export function parseUpdateTransaction(body: unknown): UpdateTransactionInput {
+  const record = readRecord(body);
+
+  if (typeof record.accountId !== 'string' || !UUID.test(record.accountId)) {
+    throw new BadRequestException('accountId must be a UUID');
+  }
+
+  return {
+    ...readFields(record),
+    accountId: record.accountId,
+    currency:
+      record.currency === undefined || record.currency === null
+        ? null
+        : readCurrency(record.currency),
+  };
+}
+
+function readRecord(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('Body must be an object');
   }
 
-  const record = body as Record<string, unknown>;
+  return body as Record<string, unknown>;
+}
 
+function readFields(record: Record<string, unknown>) {
   const description = readText(record.description, 'description');
   if (description === null) {
     throw new BadRequestException('description is required');
@@ -39,17 +76,12 @@ export function parseTransactionInput(body: unknown): TransactionInput {
     );
   }
 
-  if (typeof record.accountId !== 'string' || !UUID.test(record.accountId)) {
-    throw new BadRequestException('accountId must be a UUID');
-  }
-
   return {
     date: parseDateOnly(record.date, 'date'),
     description,
     merchant: readText(record.merchant, 'merchant'),
     amount: readAmount(record.amount),
     type: record.type,
-    accountId: record.accountId,
   };
 }
 
@@ -80,4 +112,14 @@ function readAmount(value: unknown): number {
   }
 
   return amount;
+}
+
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+
+function readCurrency(value: unknown): string {
+  if (typeof value !== 'string' || !CURRENCIES.has(value)) {
+    throw new BadRequestException('currency must be an ISO 4217 code');
+  }
+
+  return value;
 }

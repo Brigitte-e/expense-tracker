@@ -9,11 +9,11 @@ export class AccountDto {
   @ApiProperty({ type: String })
   name: string;
 
-  @ApiProperty({ type: String, enum: BANKS })
-  bank: string;
+  @ApiProperty({ type: String, enum: BANKS, nullable: true })
+  bank: string | null;
 
-  @ApiProperty({ type: String, example: 'EUR' })
-  currency: string;
+  @ApiProperty({ type: String, example: 'EUR', nullable: true })
+  currency: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: string;

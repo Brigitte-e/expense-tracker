@@ -4,6 +4,7 @@ import {
   hasHeaders,
   mapSpreadsheet,
   parseAmount,
+  parseCurrency,
   parseDate,
   toSignedTransaction,
 } from './spreadsheet';
@@ -48,17 +49,16 @@ export class MonobankParser implements StatementParser {
 
   private cardAmount(
     row: Record<string, string>,
-  ): { value: string; currency: string } | null {
+  ): { value: string; currency: string | null } | null {
     const header = Object.keys(row).find((key) =>
       key.startsWith(CARD_AMOUNT_PREFIX),
     );
-    const currency = header
-      ? CARD_CURRENCY.exec(header)?.[1]?.toUpperCase()
-      : undefined;
-    if (!header || !currency) {
+    if (!header) {
       return null;
     }
 
-    return { value: row[header], currency };
+    const value = row[header];
+    const currency = parseCurrency(CARD_CURRENCY.exec(header)?.[1], value);
+    return { value, currency };
   }
 }

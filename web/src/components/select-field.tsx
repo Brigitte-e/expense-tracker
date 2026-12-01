@@ -7,12 +7,21 @@ type SelectFieldProps = {
   field: AnyFieldApi;
   label: string;
   options: readonly { value: string; label: string }[];
+  hint?: string;
+  disabled?: boolean;
 };
 
 /** Labelled select bound to a TanStack Form field holding a string. */
-export function SelectField({ field, label, options }: SelectFieldProps) {
+export function SelectField({
+  field,
+  label,
+  options,
+  hint,
+  disabled,
+}: SelectFieldProps) {
   const id = useId();
   const error: string | undefined = field.state.meta.errors[0]?.message;
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
   return (
     <div className="flex flex-col gap-1">
@@ -26,8 +35,9 @@ export function SelectField({ field, label, options }: SelectFieldProps) {
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="h-[42px] rounded-md border border-zinc-300 bg-background px-3 outline-none focus:border-foreground aria-invalid:border-red-500 dark:border-zinc-700"
+        aria-describedby={describedBy}
+        disabled={disabled}
+        className="h-[42px] rounded-md border border-zinc-300 bg-background px-3 outline-none focus:border-foreground disabled:opacity-60 aria-invalid:border-red-500 dark:border-zinc-700"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -35,11 +45,15 @@ export function SelectField({ field, label, options }: SelectFieldProps) {
           </option>
         ))}
       </select>
-      {error && (
+      {error ? (
         <p id={`${id}-error`} className="text-sm text-red-600">
           {error}
         </p>
-      )}
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-sm text-zinc-500">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

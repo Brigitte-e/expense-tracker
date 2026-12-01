@@ -76,26 +76,31 @@ describe('TransactionsController', () => {
   });
 
   it('creates and updates a transaction', async () => {
-    const input = {
+    const fields = {
       date: '2026-08-20',
       description: 'Amazon Prime',
       merchant: null,
       amount: 9.99,
       type: 'EXPENSE' as const,
+    };
+    const create = { ...fields, currency: 'EUR' };
+    const update = {
+      ...fields,
       accountId: transaction.accountId,
+      currency: null,
     };
     transactionsService.create.mockResolvedValue(transaction);
     transactionsService.update.mockResolvedValue(transaction);
 
-    await expect(controller.create(user, input)).resolves.toEqual(transaction);
+    await expect(controller.create(user, create)).resolves.toEqual(transaction);
     await expect(
-      controller.update(user, transaction.id, input),
+      controller.update(user, transaction.id, update),
     ).resolves.toEqual(transaction);
-    expect(transactionsService.create).toHaveBeenCalledWith(user.id, input);
+    expect(transactionsService.create).toHaveBeenCalledWith(user.id, create);
     expect(transactionsService.update).toHaveBeenCalledWith(
       user.id,
       transaction.id,
-      input,
+      update,
     );
   });
 

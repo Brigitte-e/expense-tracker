@@ -5,7 +5,7 @@ import type {
 } from '@/lib/api/generated/model';
 import { createCategoryLookup } from '@/lib/transactions/categories';
 import {
-  formatAmount,
+  formatAmountNumber,
   formatDate,
   formatEnum,
 } from '@/lib/transactions/format';
@@ -60,6 +60,12 @@ export function TransactionTable({
           <th scope="col" className="w-28 py-2 text-right md:w-32 font-medium">
             Amount
           </th>
+          <th
+            scope="col"
+            className="w-20 py-2 pl-2 font-medium md:w-24 md:pl-4"
+          >
+            Currency
+          </th>
           <th scope="col" className="hidden w-36 py-2 md:table-cell">
             <span className="sr-only">Actions</span>
           </th>
@@ -106,8 +112,9 @@ export function TransactionTable({
                     : ''
                 }`}
               >
-                {formatAmount(transaction)}
+                {formatAmountNumber(transaction)}
               </td>
+              <td className="py-3 pl-2 md:pl-4">{transaction.currency}</td>
               <td className="hidden py-2 md:table-cell">
                 <div className="flex justify-end">{actions}</div>
               </td>

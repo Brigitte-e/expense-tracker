@@ -7,7 +7,11 @@ import { SelectField } from '@/components/select-field';
 import { ApiError } from '@/lib/api/fetcher';
 import { useAccountsControllerFindAll } from '@/lib/api/generated/endpoints/accounts/accounts';
 import { useImportsControllerImportStatement } from '@/lib/api/generated/endpoints/imports/imports';
-import type { AccountDto } from '@/lib/api/generated/model';
+import {
+  accountLabel,
+  isBankAccount,
+  type BankAccount,
+} from '@/lib/transactions/accounts';
 import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 import {
   STATEMENT_EXTENSIONS,
@@ -26,6 +30,8 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
   const fileId = useId();
   const queryClient = useQueryClient();
   const accounts = useAccountsControllerFindAll();
+  // Statements come from banks, so the manual account can't take them.
+  const bankAccounts = accounts.data?.filter(isBankAccount) ?? [];
   const { mutateAsync } = useImportsControllerImportStatement();
   const [results, setResults] = useState<Result[]>([]);
   const [uploading, setUploading] = useState<string>();
@@ -34,7 +40,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
     defaultValues: { accountId: '', files: [] } as UploadValues,
     validators: { onSubmit: uploadFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const account = accounts.data?.find(({ id }) => id === value.accountId);
+      const account = bankAccounts.find(({ id }) => id === value.accountId);
       if (!account) return;
 
       setResults([]);
@@ -57,7 +63,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
     },
   });
 
-  async function upload(file: File, account: AccountDto): Promise<Result> {
+  async function upload(file: File, account: BankAccount): Promise<Result> {
     try {
       const { imported, skipped } = await mutateAsync({
         data: { file, bank: account.bank, accountId: account.id },
@@ -105,9 +111,9 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
 
   const accountOptions = [
     { value: '', label: 'Choose an account' },
-    ...accounts.data.map(({ id, name, currency }) => ({
-      value: id,
-      label: `${name} (${currency})`,
+    ...bankAccounts.map((account) => ({
+      value: account.id,
+      label: accountLabel(account),
     })),
   ];
 

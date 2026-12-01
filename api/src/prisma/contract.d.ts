@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8'>;
+  StorageHashBase<'e3c637f535c21e2d06176d173d0173b75a32d9e9a7577003fda5a65c0a927941'>;
 export type ExecutionHash =
   ExecutionHashBase<'a249c8928439baf9ecddd5a294ece24fb92cfef56d22df361e4003071e44eccc'>;
 export type ProfileHash =
@@ -464,7 +464,7 @@ type ContractBase = Omit<
                 readonly bank: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly createdAt: {
@@ -477,7 +477,7 @@ type ContractBase = Omit<
                 readonly currency: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly id: {
@@ -950,7 +950,7 @@ type ContractBase = Omit<
           readonly Account: {
             readonly fields: {
               readonly bank: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly createdAt: {
@@ -961,7 +961,7 @@ type ContractBase = Omit<
                 };
               };
               readonly currency: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly id: {

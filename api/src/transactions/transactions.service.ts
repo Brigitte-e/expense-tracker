@@ -6,22 +6,27 @@ import {
 } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
+import {
+  MANUAL_ACCOUNT_NAME,
+  manualAccountId,
+} from '../accounts/manual-account';
 import { CategoriesService } from '../categories/categories.service';
 import { normalizeCategory } from '../categories/category-rules';
 import type { NormalizedTransaction } from '../imports/types/normalized-transaction';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
+  CreateTransactionInput,
   Transaction,
   TransactionFilters,
-  TransactionInput,
   TransactionPage,
+  UpdateTransactionInput,
 } from './interfaces/transaction.interface';
 import { DEFAULT_PAGE_SIZE } from './interfaces/transaction.interface';
 import {
   startOfNextUtcDay,
   startOfUtcDay,
 } from './parse-transaction-filters.pipe';
-import { transactionHash } from './transaction-hash';
+import { formatLocalDay, transactionHash } from './transaction-hash';
 
 type TransactionRow = {
   id: string;
@@ -87,28 +92,25 @@ export class TransactionsService {
   }
 
   async findOne(userId: string, id: string): Promise<Transaction> {
-    const row = await this.prisma.client.orm.public.Transaction.where({
-      id,
-      userId,
-    }).first();
-
-    if (!row) {
-      throw new NotFoundException(`Transaction ${id} not found`);
-    }
-
-    return this.toResponse(row);
+    return this.toResponse(await this.findRow(userId, id));
   }
 
-  async create(userId: string, input: TransactionInput): Promise<Transaction> {
+  /** Adds a transaction to the user's manual account. */
+  async create(
+    userId: string,
+    input: CreateTransactionInput,
+  ): Promise<Transaction> {
     const { Transaction } = this.prisma.client.orm.public;
-    const account = await this.findAccount(userId, input.accountId);
+    const accountId = await this.ensureManualAccount(userId);
+    const columns = { ...input, accountId };
+    await this.rejectImported(userId, input);
 
     const row = await rejectDuplicate(() =>
       Transaction.create({
-        ...toColumns(input),
+        ...toColumns(columns),
         date: startOfUtcDay(input.date),
-        currency: account.currency,
-        transactionHash: inputHash(input),
+        currency: input.currency,
+        transactionHash: inputHash(columns, input.currency),
         userId,
         importId: null,
       }),
@@ -120,18 +122,29 @@ export class TransactionsService {
   async update(
     userId: string,
     id: string,
-    input: TransactionInput,
+    input: UpdateTransactionInput,
   ): Promise<Transaction> {
     const { Transaction } = this.prisma.client.orm.public;
     const [existing, account] = await Promise.all([
-      this.findOne(userId, id),
+      this.findRow(userId, id),
       this.findAccount(userId, input.accountId),
     ]);
 
     const isImported = existing.importId !== null;
+    // Matched to a statement: see claimManual.
+    const isClaimed =
+      existing.accountId === manualAccountId(userId) &&
+      existing.transactionHash !== unclaimedHash(existing);
     const isSameDay =
       new Date(existing.date).toISOString().slice(0, 10) === input.date;
     const isSameAccount = existing.accountId === input.accountId;
+    const isManualAccount = account.currency === null;
+    const currency =
+      account.currency === null
+        ? (input.currency ?? existing.currency)
+        : isSameAccount
+          ? existing.currency
+          : account.currency;
 
     const row = await rejectDuplicate(() =>
       Transaction.where({ id, userId }).update({
@@ -140,8 +153,14 @@ export class TransactionsService {
         ...(!isSameDay && { date: startOfUtcDay(input.date) }),
         // A statement's hash and currency stay as imported. Otherwise
         // uploading the statement again would bring the original back.
-        ...(!isImported && { transactionHash: inputHash(input) }),
-        ...(!isImported && !isSameAccount && { currency: account.currency }),
+        ...(!isImported && { currency }),
+        ...(!isImported &&
+          !isClaimed && {
+            transactionHash: inputHash(
+              input,
+              isManualAccount ? currency : null,
+            ),
+          }),
       }),
     );
 
@@ -195,8 +214,12 @@ export class TransactionsService {
       : [];
     const existingHashes = new Set(existing.map((row) => row.transactionHash));
 
-    const toInsert = [...unique.values()].filter(
+    const added = [...unique.values()].filter(
       (transaction) => !existingHashes.has(transaction.transactionHash),
+    );
+    const claimed = await this.claimManual(input.userId, added);
+    const toInsert = added.filter(
+      (transaction) => !claimed.has(transaction.transactionHash),
     );
 
     if (toInsert.length > 0) {
@@ -220,6 +243,158 @@ export class TransactionsService {
       imported: toInsert.length,
       skipped: input.transactions.length - toInsert.length,
     };
+  }
+
+  /**
+   * Finds the statement rows the user already added by hand, and returns their
+   * hashes. The bank words its descriptions differently, so they only decide
+   * between several candidates. The manual transaction takes the statement's
+   * hash: it stands for one row only, and importing that row again skips it.
+   */
+  private async claimManual(
+    userId: string,
+    transactions: (NormalizedTransaction & { transactionHash: string })[],
+  ): Promise<Set<string>> {
+    const claimed = new Set<string>();
+    if (transactions.length === 0) {
+      return claimed;
+    }
+
+    const { Transaction } = this.prisma.client.orm.public;
+    const manual = await Transaction.where({
+      userId,
+      accountId: manualAccountId(userId),
+    }).all();
+    const candidates = new Map(
+      manual
+        .filter((row) => row.importId === null)
+        .filter((row) => row.transactionHash === unclaimedHash(row))
+        .map((row) => [row.id, row]),
+    );
+
+    // All exact descriptions first, so no other row takes their match.
+    for (const isExact of [true, false]) {
+      for (const transaction of transactions) {
+        if (claimed.has(transaction.transactionHash)) {
+          continue;
+        }
+
+        const match = [...candidates.values()].find(
+          (row) =>
+            new Date(row.date).toISOString().slice(0, 10) ===
+              formatLocalDay(transaction.date) &&
+            isSameMoney(row, transaction) &&
+            (!isExact || isSameText(row.description, transaction.description)),
+        );
+        if (!match) {
+          continue;
+        }
+
+        candidates.delete(match.id);
+        const isTaken = await this.claim(
+          userId,
+          match,
+          transaction.transactionHash,
+        );
+        if (isTaken) {
+          claimed.add(transaction.transactionHash);
+        }
+      }
+    }
+
+    return claimed;
+  }
+
+  private async claim(
+    userId: string,
+    row: { id: string; transactionHash: string },
+    hash: string,
+  ): Promise<boolean> {
+    try {
+      // By hash too: it may have been edited or claimed in the meantime.
+      const updated = await this.prisma.client.orm.public.Transaction.where({
+        id: row.id,
+        userId,
+        transactionHash: row.transactionHash,
+      }).update({ transactionHash: hash });
+      return updated !== null;
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      // Another import just added the statement's row.
+      return true;
+    }
+  }
+
+  /** Rejects adding by hand what a statement already brought. */
+  private async rejectImported(
+    userId: string,
+    input: CreateTransactionInput,
+  ): Promise<void> {
+    const day = new Date(`${input.date}T00:00:00`);
+    const nextDay = new Date(day);
+    nextDay.setDate(day.getDate() + 1);
+
+    // A statement's day is local, like in its hash.
+    const rows = await this.prisma.client.orm.public.Transaction.where({
+      userId,
+      type: input.type,
+      currency: input.currency,
+      amount: toNumericAmount(input.amount),
+    })
+      .where((transaction) => transaction.date.gte(day.toISOString()))
+      .where((transaction) => transaction.date.lt(nextDay.toISOString()))
+      .all();
+
+    if (
+      rows.some(
+        (row) =>
+          row.importId !== null &&
+          isSameText(row.description, input.description),
+      )
+    ) {
+      throw new ConflictException(
+        'This transaction was already imported from a statement',
+      );
+    }
+  }
+
+  private async findRow(userId: string, id: string) {
+    const row = await this.prisma.client.orm.public.Transaction.where({
+      id,
+      userId,
+    }).first();
+
+    if (!row) {
+      throw new NotFoundException(`Transaction ${id} not found`);
+    }
+
+    return row;
+  }
+
+  private async ensureManualAccount(userId: string): Promise<string> {
+    const { Account } = this.prisma.client.orm.public;
+    const id = manualAccountId(userId);
+
+    if (!(await Account.where({ id, userId }).first())) {
+      try {
+        await Account.create({
+          id,
+          name: MANUAL_ACCOUNT_NAME,
+          bank: null,
+          currency: null,
+          userId,
+        });
+      } catch (error) {
+        // Another request created it first.
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+      }
+    }
+
+    return id;
   }
 
   private async findAccount(userId: string, id: string) {
@@ -364,7 +539,12 @@ function newestFirst(query: TransactionQuery) {
   ]);
 }
 
-function toColumns(input: TransactionInput) {
+type EditableFields = Pick<
+  UpdateTransactionInput,
+  'date' | 'description' | 'merchant' | 'amount' | 'type' | 'accountId'
+>;
+
+function toColumns(input: EditableFields) {
   return {
     description: input.description,
     merchant: input.merchant,
@@ -374,20 +554,48 @@ function toColumns(input: TransactionInput) {
   };
 }
 
-/** The hash a statement with the same transaction would get. */
-function inputHash({
-  date,
-  amount,
-  description,
-  accountId,
-}: TransactionInput): string {
+/**
+ * The hash a statement with the same transaction would get. The manual account
+ * has many currencies, so there the currency tells transactions apart too.
+ */
+function inputHash(
+  { date, amount, description, accountId }: EditableFields,
+  manualCurrency: string | null,
+): string {
   // The hash uses the local day; without an offset this is local time.
   return transactionHash({
     date: new Date(`${date}T12:00:00`),
     amount,
     description,
-    accountId,
+    accountId: manualCurrency ? `${accountId}\n${manualCurrency}` : accountId,
   });
+}
+
+/** The hash a manual account's transaction has until a statement matches it. */
+function unclaimedHash(row: TransactionRow): string {
+  return inputHash(
+    {
+      ...row,
+      date: new Date(row.date).toISOString().slice(0, 10),
+      amount: Number(row.amount),
+    },
+    row.currency,
+  );
+}
+
+function isSameMoney(
+  row: TransactionRow,
+  { amount, currency, type }: NormalizedTransaction,
+): boolean {
+  return (
+    toNumericAmount(Number(row.amount)) === toNumericAmount(amount) &&
+    row.currency === currency &&
+    row.type === type
+  );
+}
+
+function isSameText(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
 async function rejectDuplicate<T>(write: () => Promise<T>): Promise<T> {

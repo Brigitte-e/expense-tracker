@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseTransactionInput } from './parse-transaction-input.pipe';
+import {
+  parseCreateTransaction,
+  parseUpdateTransaction,
+} from './parse-transaction-input.pipe';
 
-describe('parseTransactionInput', () => {
+describe('parseUpdateTransaction', () => {
   const valid = {
     date: '2026-08-20',
     description: 'Coffee',
@@ -9,11 +12,12 @@ describe('parseTransactionInput', () => {
     amount: 3.5,
     type: 'EXPENSE',
     accountId: '33333333-3333-4333-8333-333333333333',
+    currency: 'EUR',
   };
 
   it('trims text and keeps only known properties', () => {
     expect(
-      parseTransactionInput({
+      parseUpdateTransaction({
         ...valid,
         description: ' Coffee ',
         userId: 'someone-else',
@@ -24,12 +28,14 @@ describe('parseTransactionInput', () => {
   it.each([undefined, null, '  '])(
     'accepts merchant %p as none',
     (merchant) => {
-      expect(parseTransactionInput({ ...valid, merchant }).merchant).toBeNull();
+      expect(
+        parseUpdateTransaction({ ...valid, merchant }).merchant,
+      ).toBeNull();
     },
   );
 
   it.each([null, 'text', []])('rejects the body %p', (body) => {
-    expect(() => parseTransactionInput(body)).toThrow(BadRequestException);
+    expect(() => parseUpdateTransaction(body)).toThrow(BadRequestException);
   });
 
   it.each([
@@ -46,9 +52,40 @@ describe('parseTransactionInput', () => {
     { amount: '3.5' },
     { type: 'OTHER' },
     { accountId: 'abc' },
+    { currency: 'eur' },
+    { currency: 'ABC' },
   ])('rejects %p', (change) => {
-    expect(() => parseTransactionInput({ ...valid, ...change })).toThrow(
+    expect(() => parseUpdateTransaction({ ...valid, ...change })).toThrow(
       BadRequestException,
     );
   });
+});
+
+describe('parseCreateTransaction', () => {
+  const valid = {
+    date: '2026-08-20',
+    description: 'Coffee',
+    merchant: null,
+    amount: 3.5,
+    type: 'EXPENSE',
+    currency: 'EUR',
+  };
+
+  it('takes a currency and ignores an account', () => {
+    expect(
+      parseCreateTransaction({
+        ...valid,
+        accountId: '33333333-3333-4333-8333-333333333333',
+      }),
+    ).toEqual(valid);
+  });
+
+  it.each([undefined, null, '', 'eur', 'ABC', 5])(
+    'rejects the currency %p',
+    (currency) => {
+      expect(() => parseCreateTransaction({ ...valid, currency })).toThrow(
+        BadRequestException,
+      );
+    },
+  );
 });

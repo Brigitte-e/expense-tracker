@@ -10,15 +10,18 @@ import {
   useTransactionsControllerUpdate,
 } from '@/lib/api/generated/endpoints/transactions/transactions';
 import {
-  TransactionInputBodyType as Type,
+  CreateTransactionBodyType as Type,
   type AccountDto,
   type TransactionDto,
 } from '@/lib/api/generated/model';
+import { isBankAccount } from '@/lib/transactions/accounts';
 import { formatEnum } from '@/lib/transactions/format';
 import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 import {
+  CURRENCIES,
+  toCreateBody,
   toFormValues,
-  toInput,
+  toUpdateBody,
   transactionFormSchema,
 } from '@/lib/transactions/transaction-form';
 
@@ -67,24 +70,38 @@ export function TransactionDialog({
     validationLogic: revalidateLogic(),
     validators: { onDynamic: transactionFormSchema },
     onSubmit: ({ value }) => {
-      const data = toInput(value);
       const options = {
         onSuccess: (saved: TransactionDto) => {
           dialogRef.current?.close();
           onSaved(saved);
         },
       };
-      if (transaction) update.mutate({ id: transaction.id, data }, options);
-      else create.mutate({ data }, options);
+      if (transaction) {
+        update.mutate(
+          { id: transaction.id, data: toUpdateBody(value) },
+          options,
+        );
+      } else {
+        create.mutate({ data: toCreateBody(value) }, options);
+      }
     },
   });
 
-  const accountOptions = [
-    ...(transaction ? [] : [{ value: '', label: 'Choose an account' }]),
-    ...accounts.map(({ id, name, currency }) => ({
-      value: id,
-      label: `${name} (${currency})`,
-    })),
+  // Only the manual account's currency can be changed: the API keeps a bank's.
+  const isManual =
+    !transaction ||
+    accounts.some(
+      (account) =>
+        account.id === transaction.accountId && !isBankAccount(account),
+    );
+
+  const currencies =
+    transaction && !CURRENCIES.includes(transaction.currency)
+      ? [...CURRENCIES, transaction.currency]
+      : CURRENCIES;
+  const currencyOptions = [
+    ...(transaction ? [] : [{ value: '', label: 'Choose a currency' }]),
+    ...currencies.map((value) => ({ value, label: value })),
   ];
 
   return (
@@ -139,10 +156,7 @@ export function TransactionDialog({
             {(field) => (
               <TextField
                 field={field}
-                label={
-                  transaction ? `Amount (${transaction.currency})` : 'Amount'
-                }
-                hint={transaction ? undefined : 'In the account’s currency'}
+                label="Amount"
                 inputMode="decimal"
                 autoComplete="off"
               />
@@ -151,12 +165,14 @@ export function TransactionDialog({
           <form.Field name="date">
             {(field) => <TextField field={field} label="Date" type="date" />}
           </form.Field>
-          <form.Field name="accountId">
+          <form.Field name="currency">
             {(field) => (
               <SelectField
                 field={field}
-                label="Account"
-                options={accountOptions}
+                label="Currency"
+                options={currencyOptions}
+                disabled={!isManual}
+                hint={isManual ? undefined : 'Set by the bank account'}
               />
             )}
           </form.Field>

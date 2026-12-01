@@ -39,8 +39,9 @@ model User {
 model Account {
   id        Uuid              @id @onCreate(uuid())
   name      String
-  bank      Bank
-  currency  String
+  // Null for the manual account, which has no bank and takes any currency.
+  bank      Bank?
+  currency  String?
   createdAt TimestamptzString @default(now())
 
   userId Uuid

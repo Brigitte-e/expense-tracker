@@ -20,6 +20,19 @@ export function formatAmount({
   return `${sign}${formatCurrency(amount, currency)}`;
 }
 
+/** Just the number, for where the currency has a place of its own. */
+export function formatAmountNumber({
+  amount,
+  type,
+}: Pick<TransactionDto, 'amount' | 'type'>): string {
+  return `${type === 'INCOME' ? '+' : '−'}${amountFormat.format(amount)}`;
+}
+
+const amountFormat = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
 function formatCurrency(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat('en', { style: 'currency', currency }).format(

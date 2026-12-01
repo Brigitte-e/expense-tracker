@@ -10,6 +10,7 @@ import {
   type AccountDto,
   type CategoryDto,
 } from '@/lib/api/generated/model';
+import { accountLabel } from '@/lib/transactions/accounts';
 import { toCategoryOptions } from '@/lib/transactions/categories';
 import {
   filterFormSchema,
@@ -71,9 +72,9 @@ export function Filters({
 
   const accountOptions = [
     { value: '', label: 'All accounts' },
-    ...accounts.map(({ id, name, currency }) => ({
-      value: id,
-      label: `${name} (${currency})`,
+    ...accounts.map((account) => ({
+      value: account.id,
+      label: accountLabel(account),
     })),
   ];
   // Still loading, or a link to an account that doesn't exist.

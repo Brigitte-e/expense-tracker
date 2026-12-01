@@ -89,7 +89,7 @@
           "Account": {
             "fields": {
               "bank": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -109,7 +109,7 @@
                 }
               },
               "currency": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -825,7 +825,7 @@
                 "bank": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false,
+                  "nullable": true,
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Bank",
@@ -845,7 +845,7 @@
                 "currency": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -1455,7 +1455,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8"
+    "storageHash": "e3c637f535c21e2d06176d173d0173b75a32d9e9a7577003fda5a65c0a927941"
   },
   "execution": {
     "executionHash": "a249c8928439baf9ecddd5a294ece24fb92cfef56d22df361e4003071e44eccc",

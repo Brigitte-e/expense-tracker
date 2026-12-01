@@ -4,6 +4,7 @@ import {
   hasHeaders,
   mapSpreadsheet,
   parseAmount,
+  parseCurrency,
   parseDate,
   toSignedTransaction,
 } from './spreadsheet';
@@ -45,7 +46,7 @@ export class RevolutParser implements StatementParser {
       date,
       row.Description,
       parseAmount(row.Amount),
-      row.Currency,
+      parseCurrency(row.Currency, row.Amount),
     );
   }
 }

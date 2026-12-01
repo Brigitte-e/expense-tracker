@@ -7,7 +7,7 @@ export function transactionHash(input: {
   accountId: string;
 }): string {
   const payload = [
-    formatDate(input.date),
+    formatLocalDay(input.date),
     input.amount.toFixed(2),
     input.description,
     input.accountId,
@@ -16,7 +16,7 @@ export function transactionHash(input: {
   return createHash('sha256').update(payload).digest('hex');
 }
 
-function formatDate(date: Date): string {
+export function formatLocalDay(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

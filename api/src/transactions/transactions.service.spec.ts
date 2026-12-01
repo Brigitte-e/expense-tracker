@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { manualAccountId } from '../accounts/manual-account';
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransactionsService } from './transactions.service';
@@ -226,19 +227,24 @@ describe('TransactionsService', () => {
   });
 
   describe('adding and editing', () => {
-    const input = {
+    const fields = {
       date: '2026-08-21',
       description: 'Coffee',
       merchant: null,
       amount: 3.5,
       type: 'EXPENSE' as const,
-      accountId: row.accountId,
     };
+    const input = { ...fields, accountId: row.accountId, currency: null };
+    const newInput = { ...fields, currency: 'USD' };
+    const manualId = manualAccountId(userId);
     const manual = { ...row };
     const imported = { ...row, importId: 'import-1' };
 
     beforeEach(() => {
       Account.where.mockReturnValue(Account);
+      Account.create.mockReset().mockResolvedValue({});
+      Transaction.all.mockReset().mockResolvedValue([]);
+      Transaction.createAll.mockReset().mockResolvedValue([]);
       Account.first.mockResolvedValue({ id: row.accountId, currency: 'UAH' });
       Transaction.create.mockReset().mockResolvedValue(row);
       Transaction.update.mockReset().mockResolvedValue(row);
@@ -248,59 +254,210 @@ describe('TransactionsService', () => {
       return Transaction.update.mock.calls[0][0] as Record<string, unknown>;
     }
 
-    it("creates with the owned account's currency", async () => {
-      await service.create(userId, input);
-      expect(Account.where).toHaveBeenCalledWith({
-        id: input.accountId,
-        userId,
-      });
+    it('creates in the manual account with the given currency', async () => {
+      Account.first.mockResolvedValue({ id: manualId, currency: null });
+      await service.create(userId, newInput);
+      expect(Account.where).toHaveBeenCalledWith({ id: manualId, userId });
+      expect(Account.create).not.toHaveBeenCalled();
       expect(Transaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
           userId,
+          accountId: manualId,
           date: '2026-08-21T00:00:00.000Z',
           amount: '3.5000',
-          currency: 'UAH',
+          currency: 'USD',
           importId: null,
         }),
       );
     });
 
-    it('gives the hash a statement would, so importing it later is skipped', async () => {
-      await service.create(userId, input);
+    it('creates the manual account on first use', async () => {
+      Account.first.mockResolvedValue(null);
+      await service.create(userId, newInput);
+      expect(Account.create).toHaveBeenCalledWith({
+        id: manualId,
+        name: 'Manual',
+        bank: null,
+        currency: null,
+        userId,
+      });
+    });
+
+    it('carries on when another request creates the manual account', async () => {
+      Account.first.mockResolvedValue(null);
+      Account.create.mockRejectedValue({ code: '23505' });
+      await service.create(userId, newInput);
+      expect(Transaction.create).toHaveBeenCalled();
+    });
+
+    it('allows the same transaction in two currencies', async () => {
+      await service.create(userId, newInput);
+      await service.create(userId, { ...newInput, currency: 'EUR' });
+      const [first, second] = Transaction.create.mock.calls.map(
+        ([data]) => (data as { transactionHash: string }).transactionHash,
+      );
+      expect(first).not.toBe(second);
+    });
+
+    it("updates a manual account transaction's currency", async () => {
+      Transaction.first.mockResolvedValue({ ...manual, accountId: manualId });
+      Account.first.mockResolvedValue({ id: manualId, currency: null });
+      await service.update(userId, row.id, {
+        ...input,
+        accountId: manualId,
+        currency: 'PLN',
+      });
+      expect(lastUpdate()).toMatchObject({ currency: 'PLN' });
+    });
+
+    it('keeps the hash when a manual transaction is saved unchanged', async () => {
+      await service.create(userId, newInput);
       const { transactionHash } = Transaction.create.mock.calls[0][0] as {
         transactionHash: string;
       };
-      Transaction.all.mockResolvedValue([{ transactionHash }]);
+      Transaction.first.mockResolvedValue({
+        ...manual,
+        accountId: manualId,
+        transactionHash,
+        ...newInput,
+        date: '2026-08-21T00:00:00Z',
+      });
+      Account.first.mockResolvedValue({ id: manualId, currency: null });
+      await service.update(userId, row.id, { ...input, accountId: manualId });
+      expect(lastUpdate()).toMatchObject({ currency: 'USD', transactionHash });
+    });
 
-      await expect(
-        service.createFromImport({
+    describe('when a statement has the same transaction', () => {
+      const statementRow = {
+        ...newInput,
+        merchant: undefined,
+        description: 'CAFE 123 BARCELONA',
+        date: new Date(2026, 7, 21, 9, 30),
+      };
+
+      /** The row that adding newInput stores. */
+      async function addManual(change: Partial<typeof newInput> = {}) {
+        const added = { ...newInput, ...change };
+        await service.create(userId, added);
+        const { calls } = Transaction.create.mock;
+        const { transactionHash } = calls[calls.length - 1][0] as {
+          transactionHash: string;
+        };
+        return {
+          ...row,
+          ...added,
+          id: `id-${added.description}`,
+          amount: '3.5000',
+          accountId: manualId,
+          date: '2026-08-21T00:00:00Z',
+          transactionHash,
+        };
+      }
+
+      function importRows(existing: object[], transactions: object[]) {
+        Transaction.all.mockResolvedValue(existing);
+        return service.createFromImport({
           userId,
-          accountId: input.accountId,
+          accountId: row.accountId,
           importId: 'import-1',
-          transactions: [
-            {
-              ...input,
-              merchant: undefined,
-              date: new Date(2026, 7, 21),
-              currency: 'UAH',
-            },
-          ],
-        }),
-      ).resolves.toEqual({ imported: 0, skipped: 1 });
-      // Edited transactions may be in another account than their hash.
-      expect(Transaction.where).toHaveBeenLastCalledWith({ userId });
+          transactions: transactions as (typeof statementRow)[],
+        });
+      }
+
+      it('gives the hash a statement would, so importing it later is skipped', async () => {
+        const added = await addManual();
+        await expect(importRows([added], [statementRow])).resolves.toEqual({
+          imported: 0,
+          skipped: 1,
+        });
+        expect(Transaction.createAll).not.toHaveBeenCalled();
+
+        // Importing again finds the hash it took.
+        const claimed = { ...added, ...lastUpdate() };
+        expect(claimed.transactionHash).not.toBe(added.transactionHash);
+        await expect(importRows([claimed], [statementRow])).resolves.toEqual({
+          imported: 0,
+          skipped: 1,
+        });
+        expect(Transaction.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('matches each manual transaction to one row only', async () => {
+        const added = await addManual();
+        const second = { ...statementRow, description: 'OTHER SHOP' };
+        await expect(
+          importRows([added], [statementRow, second]),
+        ).resolves.toEqual({ imported: 1, skipped: 1 });
+
+        const claimed = { ...added, ...lastUpdate() };
+        await expect(importRows([claimed], [second])).resolves.toEqual({
+          imported: 1,
+          skipped: 0,
+        });
+      });
+
+      it('prefers the row with the same description', async () => {
+        const added = await addManual();
+        const same = { ...statementRow, description: 'COFFEE' };
+        await importRows([added], [statementRow, same]);
+        expect(Transaction.createAll).toHaveBeenCalledWith([
+          expect.objectContaining({ description: statementRow.description }),
+        ]);
+      });
+
+      it.each([
+        { amount: 3.51 },
+        { currency: 'EUR' },
+        { type: 'INCOME' },
+        { date: new Date(2026, 7, 22) },
+      ])('imports a row that differs by %p', async (change) => {
+        const added = await addManual();
+        await expect(
+          importRows([added], [{ ...statementRow, ...change }]),
+        ).resolves.toEqual({ imported: 1, skipped: 0 });
+      });
+
+      it('imports the row when its match was just changed', async () => {
+        const added = await addManual();
+        Transaction.update.mockResolvedValue(null);
+        await expect(importRows([added], [statementRow])).resolves.toEqual({
+          imported: 1,
+          skipped: 0,
+        });
+      });
+
+      it('stays matched when the manual transaction is edited', async () => {
+        const added = await addManual();
+        Transaction.first.mockResolvedValue({
+          ...added,
+          transactionHash: 'from-statement',
+        });
+        Account.first.mockResolvedValue({ id: manualId, currency: null });
+        await service.update(userId, added.id, {
+          ...input,
+          accountId: manualId,
+          amount: 4,
+        });
+        expect(lastUpdate()).not.toHaveProperty('transactionHash');
+      });
+
+      it('rejects adding one that was already imported', async () => {
+        Transaction.all.mockResolvedValue([
+          { ...imported, description: 'COFFEE' },
+        ]);
+        await expect(service.create(userId, newInput)).rejects.toBeInstanceOf(
+          ConflictException,
+        );
+        expect(Transaction.create).not.toHaveBeenCalled();
+      });
     });
 
     it("rejects another user's account", async () => {
       Account.first.mockResolvedValue(null);
       Transaction.first.mockResolvedValue(manual);
-      await expect(service.create(userId, input)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
       await expect(
         service.update(userId, row.id, input),
       ).rejects.toBeInstanceOf(BadRequestException);
-      expect(Transaction.create).not.toHaveBeenCalled();
       expect(Transaction.update).not.toHaveBeenCalled();
     });
 
@@ -308,7 +465,7 @@ describe('TransactionsService', () => {
       Transaction.first.mockResolvedValue(manual);
       Transaction.create.mockRejectedValue({ code: '23505' });
       Transaction.update.mockRejectedValue({ code: '23505' });
-      await expect(service.create(userId, input)).rejects.toBeInstanceOf(
+      await expect(service.create(userId, newInput)).rejects.toBeInstanceOf(
         ConflictException,
       );
       await expect(
@@ -319,7 +476,7 @@ describe('TransactionsService', () => {
     it('passes other database errors on', async () => {
       const error = new Error('connection lost');
       Transaction.create.mockRejectedValue(error);
-      await expect(service.create(userId, input)).rejects.toBe(error);
+      await expect(service.create(userId, newInput)).rejects.toBe(error);
     });
 
     it("won't update a transaction the user doesn't have", async () => {
@@ -341,7 +498,7 @@ describe('TransactionsService', () => {
         date: '2026-08-21T00:00:00.000Z',
         transactionHash: expect.any(String) as string,
       });
-      expect(lastUpdate()).not.toHaveProperty('currency');
+      expect(lastUpdate()).toMatchObject({ currency: row.currency });
     });
 
     it('takes the currency of the account a manual transaction moves to', async () => {

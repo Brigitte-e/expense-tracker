@@ -18,10 +18,11 @@ import {
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type {
+  CreateTransactionInput,
   Transaction,
   TransactionFilters,
-  TransactionInput,
   TransactionPage,
+  UpdateTransactionInput,
 } from './interfaces/transaction.interface';
 import {
   DEFAULT_PAGE_SIZE,
@@ -30,11 +31,15 @@ import {
   TRANSACTION_TYPES,
 } from './interfaces/transaction.interface';
 import { ParseTransactionFiltersPipe } from './parse-transaction-filters.pipe';
-import { ParseTransactionInputPipe } from './parse-transaction-input.pipe';
 import {
+  ParseCreateTransactionPipe,
+  ParseUpdateTransactionPipe,
+} from './parse-transaction-input.pipe';
+import {
+  CreateTransactionBody,
   TransactionDto,
-  TransactionInputBody,
   TransactionPageDto,
+  UpdateTransactionBody,
 } from './transaction.dto';
 import { TransactionsService } from './transactions.service';
 
@@ -92,11 +97,11 @@ export class TransactionsController {
   }
 
   @Post()
-  @ApiBody({ type: TransactionInputBody })
+  @ApiBody({ type: CreateTransactionBody })
   @ApiCreatedResponse({ type: TransactionDto })
   create(
     @CurrentUser() user: AuthUser,
-    @Body(ParseTransactionInputPipe) input: TransactionInput,
+    @Body(ParseCreateTransactionPipe) input: CreateTransactionInput,
   ): Promise<Transaction> {
     return this.transactionsService.create(user.id, input);
   }
@@ -111,12 +116,12 @@ export class TransactionsController {
   }
 
   @Put(':id')
-  @ApiBody({ type: TransactionInputBody })
+  @ApiBody({ type: UpdateTransactionBody })
   @ApiOkResponse({ type: TransactionDto })
   update(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(ParseTransactionInputPipe) input: TransactionInput,
+    @Body(ParseUpdateTransactionPipe) input: UpdateTransactionInput,
   ): Promise<Transaction> {
     return this.transactionsService.update(user.id, id, input);
   }

@@ -25,10 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CreateTransactionBody,
   TransactionDto,
-  TransactionInputBody,
   TransactionPageDto,
-  TransactionsControllerFindAllParams
+  TransactionsControllerFindAllParams,
+  UpdateTransactionBody
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
@@ -182,14 +183,14 @@ export const getTransactionsControllerCreateUrl = () => {
   return `/transactions`
 }
 
-export const transactionsControllerCreate = async (transactionInputBody: TransactionInputBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
+export const transactionsControllerCreate = async (createTransactionBody: CreateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
 
   return apiFetch<TransactionDto>(getTransactionsControllerCreateUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(transactionInputBody)
+    body: JSON.stringify(createTransactionBody)
   }
 );}
 
@@ -227,9 +228,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type TransactionsControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsControllerCreate>>>
-    export type TransactionsControllerCreateMutationBody = TransactionInputBody
+    export type TransactionsControllerCreateMutationBody = CreateTransactionBody
     export type TransactionsControllerCreateMutationError = ErrorType<unknown>
-    export type TransactionsControllerCreateMutationVariables = {data: TransactionInputBody}
+    export type TransactionsControllerCreateMutationVariables = {data: CreateTransactionBody}
 
     export const useTransactionsControllerCreate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerCreate>>, TError,TransactionsControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -343,14 +344,14 @@ export const getTransactionsControllerUpdateUrl = (id: string,) => {
 }
 
 export const transactionsControllerUpdate = async (id: string,
-    transactionInputBody: TransactionInputBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
+    updateTransactionBody: UpdateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
 
   return apiFetch<TransactionDto>(getTransactionsControllerUpdateUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(transactionInputBody)
+    body: JSON.stringify(updateTransactionBody)
   }
 );}
 
@@ -388,9 +389,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type TransactionsControllerUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsControllerUpdate>>>
-    export type TransactionsControllerUpdateMutationBody = TransactionInputBody
+    export type TransactionsControllerUpdateMutationBody = UpdateTransactionBody
     export type TransactionsControllerUpdateMutationError = ErrorType<unknown>
-    export type TransactionsControllerUpdateMutationVariables = {id: string;data: TransactionInputBody}
+    export type TransactionsControllerUpdateMutationVariables = {id: string;data: UpdateTransactionBody}
 
     export const useTransactionsControllerUpdate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerUpdate>>, TError,TransactionsControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

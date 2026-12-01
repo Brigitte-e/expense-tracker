@@ -24,15 +24,25 @@ export interface Transaction {
 
 export const MAX_AMOUNT = 999_999_999_999;
 
-/** What a user enters when adding or editing a transaction. */
-export interface TransactionInput {
+interface TransactionFields {
   /** YYYY-MM-DD */
   date: string;
   description: string;
   merchant: string | null;
   amount: number;
   type: TransactionType;
+}
+
+/** What a user enters to add a transaction, to their manual account. */
+export interface CreateTransactionInput extends TransactionFields {
+  currency: string;
+}
+
+/** What a user enters to edit a transaction. */
+export interface UpdateTransactionInput extends TransactionFields {
   accountId: string;
+  /** Only used in the manual account. Others have their own. */
+  currency: string | null;
 }
 
 export const DEFAULT_PAGE_SIZE = 20;

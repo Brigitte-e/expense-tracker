@@ -39,7 +39,7 @@ export class TransactionDto {
   createdAt: string;
 }
 
-export class TransactionInputBody {
+class TransactionBody {
   @ApiProperty({ type: String, format: 'date', example: '2026-01-31' })
   date: string;
 
@@ -60,9 +60,25 @@ export class TransactionInputBody {
 
   @ApiProperty({ type: String, enum: TRANSACTION_TYPES })
   type: string;
+}
 
+export class CreateTransactionBody extends TransactionBody {
+  @ApiProperty({ type: String, example: 'EUR', description: 'ISO 4217 code' })
+  currency: string;
+}
+
+export class UpdateTransactionBody extends TransactionBody {
   @ApiProperty({ type: String, format: 'uuid' })
   accountId: string;
+
+  @ApiProperty({
+    type: String,
+    example: 'EUR',
+    description: 'ISO 4217 code. Only used in the manual account.',
+    nullable: true,
+    required: false,
+  })
+  currency?: string | null;
 }
 
 export class TransactionPageDto {

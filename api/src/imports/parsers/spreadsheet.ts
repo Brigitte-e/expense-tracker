@@ -81,22 +81,69 @@ export function parseDate(value: string): Date | null {
   return toValidDate(trimmed.replace(' ', 'T'));
 }
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  '€': 'EUR',
+  '₴': 'UAH',
+  ГРН: 'UAH',
+  $: 'USD',
+  '£': 'GBP',
+  ZŁ: 'PLN',
+};
+
+// Letters and currency symbols, which may come before or after the number.
+const CURRENCY_TEXT = /[\p{L}\p{Sc}]+\.?/gu;
+
+/** The number in an amount such as '-12,50', '€12.50' or '1,234.50 UAH'. */
 export function parseAmount(value: string): number {
-  return Number(value.replace(/\s/g, '').replace(',', '.'));
+  const number = value
+    .replace(CURRENCY_TEXT, '')
+    .replace(/[\s'’]/g, '')
+    .replace('−', '-');
+  if (!number) {
+    return NaN;
+  }
+
+  const comma = number.lastIndexOf(',');
+  const dot = number.lastIndexOf('.');
+  // With both, the last one is the decimal separator.
+  return Number(
+    comma > dot
+      ? number.replaceAll('.', '').replace(',', '.')
+      : number.replaceAll(',', ''),
+  );
+}
+
+/** The currency column's code. Without one, the currency in the amount. */
+export function parseCurrency(
+  column: string | undefined,
+  amount: string,
+): string | null {
+  const text = column?.trim() || amount.match(CURRENCY_TEXT)?.[0];
+  if (!text) {
+    return null;
+  }
+
+  const code = text.replace(/\.$/, '').toUpperCase();
+  return CURRENCY_SYMBOLS[code] ?? code;
 }
 
 export function toSignedTransaction(
   date: Date,
   description: string,
   signedAmount: number,
-  currency: string,
+  currency: string | null,
 ): NormalizedTransaction | null {
-  if (!description || !currency) {
+  if (!description) {
     return null;
   }
 
   if (!Number.isFinite(signedAmount) || signedAmount === 0) {
     return null;
+  }
+
+  // Skipping the row would lose money without telling the user.
+  if (!currency) {
+    throw new Error(`Could not find the currency of "${description}"`);
   }
 
   return {

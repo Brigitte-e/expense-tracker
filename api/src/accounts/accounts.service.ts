@@ -5,8 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export type AccountResponse = {
   id: string;
   name: string;
-  bank: Bank;
-  currency: string;
+  bank: Bank | null;
+  currency: string | null;
   createdAt: string;
 };
 

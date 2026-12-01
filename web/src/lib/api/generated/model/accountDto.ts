@@ -10,7 +10,9 @@ import type { AccountDtoBank } from './accountDtoBank';
 export interface AccountDto {
   id: string;
   name: string;
+  /** @nullable */
   bank: AccountDtoBank;
-  currency: string;
+  /** @nullable */
+  currency: string | null;
   createdAt: string;
 }

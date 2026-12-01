@@ -166,7 +166,6 @@ export function TransactionsView() {
         <button
           type="button"
           aria-haspopup="dialog"
-          disabled={accounts.length === 0}
           onClick={() => openDialog({ name: 'add' })}
           className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900"
         >

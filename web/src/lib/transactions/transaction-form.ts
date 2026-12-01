@@ -1,9 +1,13 @@
 import * as z from 'zod';
 import {
-  TransactionInputBodyType as Type,
+  CreateTransactionBodyType as Type,
+  type CreateTransactionBody,
   type TransactionDto,
-  type TransactionInputBody,
+  type UpdateTransactionBody,
 } from '@/lib/api/generated/model';
+
+/** Offered when adding by hand. */
+export const CURRENCIES = ['EUR', 'UAH', 'USD', 'GBP', 'PLN'];
 
 const MAX_AMOUNT = 999_999_999_999;
 
@@ -19,7 +23,9 @@ export const transactionFormSchema = z.object({
     .refine((value) => Number(value) > 0, 'Must be more than 0')
     .refine((value) => Number(value) <= MAX_AMOUNT, 'This number is too large'),
   type: z.enum(Type),
-  accountId: z.string().min(1, 'Choose an account'),
+  /** Empty when adding: the API uses the manual account. */
+  accountId: z.string(),
+  currency: z.string().min(1, 'Choose a currency'),
 });
 
 export type TransactionFormValues = Record<
@@ -37,6 +43,7 @@ export function toFormValues(
       merchant: '',
       amount: '',
       type: Type.EXPENSE,
+      currency: '',
       accountId: '',
     };
   }
@@ -48,13 +55,26 @@ export function toFormValues(
     merchant: transaction.merchant ?? '',
     amount: String(transaction.amount),
     type: transaction.type,
+    currency: transaction.currency,
     accountId: transaction.accountId,
   };
 }
 
-export function toInput(values: TransactionFormValues): TransactionInputBody {
+export function toCreateBody(
+  values: TransactionFormValues,
+): CreateTransactionBody {
+  const { date, description, merchant, amount, type, currency } =
+    toUpdateBody(values);
+  return { date, description, merchant, amount, type, currency };
+}
+
+export function toUpdateBody(values: TransactionFormValues) {
   const { amount, merchant, ...rest } = transactionFormSchema.parse(values);
-  return { ...rest, amount: Number(amount), merchant: merchant || null };
+  return {
+    ...rest,
+    amount: Number(amount),
+    merchant: merchant || null,
+  } satisfies UpdateTransactionBody;
 }
 
 /** The user's own day, which may not be the UTC one. */

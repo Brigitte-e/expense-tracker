@@ -5,9 +5,9 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { TransactionInputBodyType } from './transactionInputBodyType';
+import type { CreateTransactionBodyType } from './createTransactionBodyType';
 
-export interface TransactionInputBody {
+export interface CreateTransactionBody {
   date: string;
   description: string;
   /** @nullable */
@@ -17,6 +17,7 @@ export interface TransactionInputBody {
      * @exclusiveMinimum 0
      */
   amount: number;
-  type: TransactionInputBodyType;
-  accountId: string;
+  type: CreateTransactionBodyType;
+  /** ISO 4217 code */
+  currency: string;
 }

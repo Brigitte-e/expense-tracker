@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.0.1
  */
 
-export type TransactionInputBodyType = typeof TransactionInputBodyType[keyof typeof TransactionInputBodyType];
+export type UpdateTransactionBodyType = typeof UpdateTransactionBodyType[keyof typeof UpdateTransactionBodyType];
 
 
-export const TransactionInputBodyType = {
+export const UpdateTransactionBodyType = {
   INCOME: 'INCOME',
   EXPENSE: 'EXPENSE',
 } as const;
