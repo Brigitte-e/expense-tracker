@@ -23,9 +23,9 @@ export const transactionFormSchema = z.object({
     .refine((value) => Number(value) > 0, 'Must be more than 0')
     .refine((value) => Number(value) <= MAX_AMOUNT, 'This number is too large'),
   type: z.enum(Type),
-  /** Empty when adding: the API uses the manual account. */
-  accountId: z.string(),
   currency: z.string().min(1, 'Choose a currency'),
+  /** Empty until the user chooses one: the rules decide. */
+  categoryId: z.string(),
 });
 
 export type TransactionFormValues = Record<
@@ -44,7 +44,7 @@ export function toFormValues(
       amount: '',
       type: Type.EXPENSE,
       currency: '',
-      accountId: '',
+      categoryId: '',
     };
   }
 
@@ -56,24 +56,26 @@ export function toFormValues(
     amount: String(transaction.amount),
     type: transaction.type,
     currency: transaction.currency,
-    accountId: transaction.accountId,
+    categoryId: transaction.categoryId ?? '',
   };
 }
 
 export function toCreateBody(
   values: TransactionFormValues,
 ): CreateTransactionBody {
-  const { date, description, merchant, amount, type, currency } =
+  const { date, description, merchant, amount, type, currency, categoryId } =
     toUpdateBody(values);
-  return { date, description, merchant, amount, type, currency };
+  return { date, description, merchant, amount, type, currency, categoryId };
 }
 
 export function toUpdateBody(values: TransactionFormValues) {
-  const { amount, merchant, ...rest } = transactionFormSchema.parse(values);
+  const { amount, merchant, categoryId, ...rest } =
+    transactionFormSchema.parse(values);
   return {
     ...rest,
     amount: Number(amount),
     merchant: merchant || null,
+    categoryId: categoryId || null,
   } satisfies UpdateTransactionBody;
 }
 

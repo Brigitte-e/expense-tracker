@@ -1,15 +1,11 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
-import {
-  MANUAL_ACCOUNT_NAME,
-  manualAccountId,
-} from '../accounts/manual-account';
+import { manualAccountId } from '../accounts/manual-account';
 import { CategoriesService } from '../categories/categories.service';
 import { normalizeCategory } from '../categories/category-rules';
 import type { NormalizedTransaction } from '../imports/types/normalized-transaction';
@@ -26,7 +22,11 @@ import {
   startOfNextUtcDay,
   startOfUtcDay,
 } from './parse-transaction-filters.pipe';
-import { formatLocalDay, transactionHash } from './transaction-hash';
+import {
+  formatLocalDay,
+  statementHash,
+  transactionHash,
+} from './transaction-hash';
 
 type TransactionRow = {
   id: string;
@@ -36,8 +36,10 @@ type TransactionRow = {
   amount: unknown;
   currency: string;
   type: 'INCOME' | 'EXPENSE';
-  accountId: string;
+  userId: string;
+  transactionHash: string;
   importId: string | null;
+  categoryId: string | null;
   createdAt: string;
 };
 
@@ -50,7 +52,6 @@ type TransactionInsert = {
   type: 'INCOME' | 'EXPENSE';
   transactionHash: string;
   userId: string;
-  accountId: string;
   importId: string;
 };
 
@@ -95,22 +96,21 @@ export class TransactionsService {
     return this.toResponse(await this.findRow(userId, id));
   }
 
-  /** Adds a transaction to the user's manual account. */
+  /** Adds a transaction by hand. */
   async create(
     userId: string,
     input: CreateTransactionInput,
   ): Promise<Transaction> {
     const { Transaction } = this.prisma.client.orm.public;
-    const accountId = await this.ensureManualAccount(userId);
-    const columns = { ...input, accountId };
+    await this.assertCategory(userId, input);
     await this.rejectImported(userId, input);
 
     const row = await rejectDuplicate(() =>
       Transaction.create({
-        ...toColumns(columns),
+        ...toColumns(input),
         date: startOfUtcDay(input.date),
         currency: input.currency,
-        transactionHash: inputHash(columns, input.currency),
+        transactionHash: manualHash(userId, input),
         userId,
         importId: null,
       }),
@@ -125,26 +125,15 @@ export class TransactionsService {
     input: UpdateTransactionInput,
   ): Promise<Transaction> {
     const { Transaction } = this.prisma.client.orm.public;
-    const [existing, account] = await Promise.all([
-      this.findRow(userId, id),
-      this.findAccount(userId, input.accountId),
-    ]);
+    const existing = await this.findRow(userId, id);
+    await this.assertCategory(userId, input);
 
     const isImported = existing.importId !== null;
     // Matched to a statement: see claimManual.
-    const isClaimed =
-      existing.accountId === manualAccountId(userId) &&
-      existing.transactionHash !== unclaimedHash(existing);
+    const isClaimed = existing.transactionHash !== unclaimedHash(existing);
     const isSameDay =
       new Date(existing.date).toISOString().slice(0, 10) === input.date;
-    const isSameAccount = existing.accountId === input.accountId;
-    const isManualAccount = account.currency === null;
-    const currency =
-      account.currency === null
-        ? (input.currency ?? existing.currency)
-        : isSameAccount
-          ? existing.currency
-          : account.currency;
+    const currency = input.currency ?? existing.currency;
 
     const row = await rejectDuplicate(() =>
       Transaction.where({ id, userId }).update({
@@ -156,10 +145,7 @@ export class TransactionsService {
         ...(!isImported && { currency }),
         ...(!isImported &&
           !isClaimed && {
-            transactionHash: inputHash(
-              input,
-              isManualAccount ? currency : null,
-            ),
+            transactionHash: manualHash(userId, { ...input, currency }),
           }),
       }),
     );
@@ -182,7 +168,6 @@ export class TransactionsService {
 
   async createFromImport(input: {
     userId: string;
-    accountId: string;
     importId: string;
     transactions: NormalizedTransaction[];
   }): Promise<{ imported: number; skipped: number }> {
@@ -192,30 +177,16 @@ export class TransactionsService {
     >();
 
     for (const transaction of input.transactions) {
-      const hash = transactionHash({
-        date: transaction.date,
-        amount: transaction.amount,
-        description: transaction.description,
-        accountId: input.accountId,
-      });
+      const hash = statementHash({ ...transaction, userId: input.userId });
       if (!unique.has(hash)) {
         unique.set(hash, { ...transaction, transactionHash: hash });
       }
     }
 
-    const hashes = [...unique.keys()];
-    const existing = hashes.length
-      ? await this.prisma.client.orm.public.Transaction.where({
-          // Not by account: an edited transaction may have moved to another.
-          userId: input.userId,
-        })
-          .select('transactionHash')
-          .all()
-      : [];
-    const existingHashes = new Set(existing.map((row) => row.transactionHash));
-
+    const isKnown =
+      unique.size > 0 ? await this.loadKnown(input.userId) : () => false;
     const added = [...unique.values()].filter(
-      (transaction) => !existingHashes.has(transaction.transactionHash),
+      (transaction) => !isKnown(transaction),
     );
     const claimed = await this.claimManual(input.userId, added);
     const toInsert = added.filter(
@@ -233,7 +204,6 @@ export class TransactionsService {
           type: transaction.type,
           transactionHash: transaction.transactionHash,
           userId: input.userId,
-          accountId: input.accountId,
           importId: input.importId,
         })),
       );
@@ -243,6 +213,36 @@ export class TransactionsService {
       imported: toInsert.length,
       skipped: input.transactions.length - toInsert.length,
     };
+  }
+
+  /** Tells which statement rows the user already has. */
+  private async loadKnown(
+    userId: string,
+  ): Promise<
+    (row: NormalizedTransaction & { transactionHash: string }) => boolean
+  > {
+    const { Account, Transaction } = this.prisma.client.orm.public;
+    const [accounts, existing] = await Promise.all([
+      Account.where({ userId }).select('id').all(),
+      Transaction.where({ userId })
+        .select('transactionHash', 'currency', 'importId')
+        .all(),
+    ]);
+    const rows = new Map(existing.map((row) => [row.transactionHash, row]));
+
+    return (transaction) =>
+      rows.has(transaction.transactionHash) ||
+      accounts.some(({ id }) => {
+        const row = rows.get(
+          transactionHash({ ...transaction, accountId: id }),
+        );
+        // These hashes leave out the currency. Only an imported transaction's
+        // currency is sure to be the statement's.
+        return (
+          row !== undefined &&
+          (row.importId === null || row.currency === transaction.currency)
+        );
+      });
   }
 
   /**
@@ -263,11 +263,10 @@ export class TransactionsService {
     const { Transaction } = this.prisma.client.orm.public;
     const manual = await Transaction.where({
       userId,
-      accountId: manualAccountId(userId),
+      importId: null,
     }).all();
     const candidates = new Map(
       manual
-        .filter((row) => row.importId === null)
         .filter((row) => row.transactionHash === unclaimedHash(row))
         .map((row) => [row.id, row]),
     );
@@ -360,6 +359,15 @@ export class TransactionsService {
     }
   }
 
+  private async assertCategory(
+    userId: string,
+    { categoryId }: Pick<UpdateTransactionInput, 'categoryId'>,
+  ): Promise<void> {
+    if (categoryId) {
+      await this.categoriesService.assertOwned(userId, categoryId);
+    }
+  }
+
   private async findRow(userId: string, id: string) {
     const row = await this.prisma.client.orm.public.Transaction.where({
       id,
@@ -373,44 +381,7 @@ export class TransactionsService {
     return row;
   }
 
-  private async ensureManualAccount(userId: string): Promise<string> {
-    const { Account } = this.prisma.client.orm.public;
-    const id = manualAccountId(userId);
-
-    if (!(await Account.where({ id, userId }).first())) {
-      try {
-        await Account.create({
-          id,
-          name: MANUAL_ACCOUNT_NAME,
-          bank: null,
-          currency: null,
-          userId,
-        });
-      } catch (error) {
-        // Another request created it first.
-        if (!isUniqueViolation(error)) {
-          throw error;
-        }
-      }
-    }
-
-    return id;
-  }
-
-  private async findAccount(userId: string, id: string) {
-    const account = await this.prisma.client.orm.public.Account.where({
-      id,
-      userId,
-    }).first();
-
-    if (!account) {
-      throw new BadRequestException(`Unknown account: ${id}`);
-    }
-
-    return account;
-  }
-
-  /** Rules decide the category, so the database can't filter by it. */
+  /** Rules can decide the category, so the database can't filter by it. */
   private async findInCategory(
     userId: string,
     category: string,
@@ -419,11 +390,14 @@ export class TransactionsService {
   ): Promise<TransactionPage> {
     const [categoryOf, rows] = await Promise.all([
       this.categoriesService.loadMatcher(userId),
-      newestFirst(query).select('id', 'description').all(),
+      newestFirst(query).select('id', 'description', 'categoryId').all(),
     ]);
     const name = normalizeCategory(category);
     const ids = rows
-      .filter(({ description }) => categoryOf(description) === name)
+      .filter(
+        ({ description, categoryId }) =>
+          categoryOf(description, categoryId) === name,
+      )
       .map(({ id }) => id);
 
     const start = (page - 1) * pageSize;
@@ -452,10 +426,6 @@ export class TransactionsService {
 
     if (filters.type) {
       query = query.where({ type: filters.type });
-    }
-
-    if (filters.accountId) {
-      query = query.where({ accountId: filters.accountId });
     }
 
     if (filters.from) {
@@ -522,8 +492,8 @@ export class TransactionsService {
       amount: Number(row.amount),
       currency: row.currency,
       type: row.type,
-      accountId: row.accountId,
       importId: row.importId,
+      categoryId: row.categoryId,
       createdAt: row.createdAt,
     };
   }
@@ -541,7 +511,7 @@ function newestFirst(query: TransactionQuery) {
 
 type EditableFields = Pick<
   UpdateTransactionInput,
-  'date' | 'description' | 'merchant' | 'amount' | 'type' | 'accountId'
+  'date' | 'description' | 'merchant' | 'amount' | 'type' | 'categoryId'
 >;
 
 function toColumns(input: EditableFields) {
@@ -550,37 +520,38 @@ function toColumns(input: EditableFields) {
     merchant: input.merchant,
     amount: toNumericAmount(input.amount),
     type: input.type,
-    accountId: input.accountId,
+    ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
   };
 }
 
-/**
- * The hash a statement with the same transaction would get. The manual account
- * has many currencies, so there the currency tells transactions apart too.
- */
-function inputHash(
-  { date, amount, description, accountId }: EditableFields,
-  manualCurrency: string | null,
+/** The hash of a transaction added by hand, until a statement matches it. */
+function manualHash(
+  userId: string,
+  {
+    date,
+    amount,
+    description,
+    currency,
+  }: Pick<
+    CreateTransactionInput,
+    'date' | 'amount' | 'description' | 'currency'
+  >,
 ): string {
   // The hash uses the local day; without an offset this is local time.
   return transactionHash({
     date: new Date(`${date}T12:00:00`),
     amount,
     description,
-    accountId: manualCurrency ? `${accountId}\n${manualCurrency}` : accountId,
+    accountId: `${manualAccountId(userId)}\n${currency}`,
   });
 }
 
-/** The hash a manual account's transaction has until a statement matches it. */
 function unclaimedHash(row: TransactionRow): string {
-  return inputHash(
-    {
-      ...row,
-      date: new Date(row.date).toISOString().slice(0, 10),
-      amount: Number(row.amount),
-    },
-    row.currency,
-  );
+  return manualHash(row.userId, {
+    ...row,
+    date: new Date(row.date).toISOString().slice(0, 10),
+    amount: Number(row.amount),
+  });
 }
 
 function isSameMoney(

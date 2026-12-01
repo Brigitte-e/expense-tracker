@@ -86,7 +86,7 @@ Bank parsers belong under `src/imports/parsers/`. Do not mix raw parsing, catego
 
 ## Categories and classification
 
-Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. Transactions store no category: clients render it from this list. The defaults are:
+Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. A transaction stores a `categoryId` only when the user chooses one; otherwise the rules decide, and clients render it from this list. The defaults are:
 
 `GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
 

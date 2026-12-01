@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.0.1
  */
 
-export type ImportResultDtoBank = typeof ImportResultDtoBank[keyof typeof ImportResultDtoBank];
+/**
+ * @nullable
+ */
+export type ImportResultDtoBank = typeof ImportResultDtoBank[keyof typeof ImportResultDtoBank] | null;
 
 
 export const ImportResultDtoBank = {

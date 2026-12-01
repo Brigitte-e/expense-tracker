@@ -28,7 +28,6 @@ export const TransactionsControllerFindAllQueryParams = zod.object({
   "search": zod.string().optional(),
   "maxAmount": zod.number().min(transactionsControllerFindAllQueryMaxAmountMin).optional(),
   "minAmount": zod.number().min(transactionsControllerFindAllQueryMinAmountMin).optional(),
-  "accountId": zod.uuid().optional(),
   "to": zod.iso.date().optional(),
   "from": zod.iso.date().optional(),
   "type": zod.enum(['INCOME', 'EXPENSE']).optional(),
@@ -44,8 +43,8 @@ export const TransactionsControllerFindAllResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
   "createdAt": zod.iso.datetime({"offset":true})
 })),
   "total": zod.int().describe('Matching transactions across all pages'),
@@ -64,6 +63,7 @@ export const TransactionsControllerCreateBody = zod.object({
   "merchant": zod.string().nullish(),
   "amount": zod.number().gt(transactionsControllerCreateBodyAmountExclusiveMin).max(transactionsControllerCreateBodyAmountMax),
   "type": zod.enum(['INCOME', 'EXPENSE']),
+  "categoryId": zod.uuid().nullish().describe('Null leaves it to the category rules. Omit it when editing to keep it.'),
   "currency": zod.string().describe('ISO 4217 code')
 })
 
@@ -75,8 +75,8 @@ export const TransactionsControllerCreateResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 
@@ -92,8 +92,8 @@ export const TransactionsControllerFindOneResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 
@@ -112,8 +112,8 @@ export const TransactionsControllerUpdateBody = zod.object({
   "merchant": zod.string().nullish(),
   "amount": zod.number().gt(transactionsControllerUpdateBodyAmountExclusiveMin).max(transactionsControllerUpdateBodyAmountMax),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
-  "currency": zod.string().nullish().describe('ISO 4217 code. Only used in the manual account.')
+  "categoryId": zod.uuid().nullish().describe('Null leaves it to the category rules. Omit it when editing to keep it.'),
+  "currency": zod.string().nullish().describe('ISO 4217 code. Ignored for imported transactions.')
 })
 
 export const TransactionsControllerUpdateResponse = zod.object({
@@ -124,8 +124,8 @@ export const TransactionsControllerUpdateResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 
@@ -141,8 +141,8 @@ export const TransactionsControllerRemoveResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
   "createdAt": zod.iso.datetime({"offset":true})
 })
 

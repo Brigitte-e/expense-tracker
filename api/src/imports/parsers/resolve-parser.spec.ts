@@ -1,37 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { MonobankParser } from './monobank.parser';
-import { PrivatParser } from './privat.parser';
-import { parserForBank, resolveStatementParser } from './resolve-parser';
-import { RevolutParser } from './revolut.parser';
+import { detectBank } from './resolve-parser';
 
-const fixtures = join(__dirname, '../../test-data');
-
-describe('resolveStatementParser', () => {
-  it('detects Revolut CSV', () => {
-    const file = readFileSync(join(fixtures, 'revolut.csv'));
-    expect(resolveStatementParser(file)).toBeInstanceOf(RevolutParser);
-  });
-
-  it('detects Monobank CSV', () => {
-    const file = readFileSync(join(fixtures, 'monobank.csv'));
-    expect(resolveStatementParser(file)).toBeInstanceOf(MonobankParser);
-  });
-
-  it('detects PrivatBank xlsx', () => {
-    const file = readFileSync(join(fixtures, 'private.xlsx'));
-    expect(resolveStatementParser(file)).toBeInstanceOf(PrivatParser);
-  });
-
-  it('throws for an unknown format', () => {
-    expect(() =>
-      resolveStatementParser(Buffer.from('not a statement')),
-    ).toThrow('Unsupported bank statement format');
-  });
-
-  it('returns the parser for a bank', () => {
-    expect(parserForBank('REVOLUT')).toBeInstanceOf(RevolutParser);
-    expect(parserForBank('MONOBANK')).toBeInstanceOf(MonobankParser);
-    expect(parserForBank('PRIVAT')).toBeInstanceOf(PrivatParser);
+describe('detectBank', () => {
+  it.each([
+    [
+      'REVOLUT',
+      'Type,Started Date,Completed Date,Description,Amount,Currency,State',
+    ],
+    ['MONOBANK', 'Date and time,Description,MCC,Card currency amount (UAH)'],
+    ['PRIVAT', 'Date,Description,Amount in card currency,Card currency'],
+    [null, 'not a statement'],
+  ])('detects %p', (bank, header) => {
+    expect(detectBank([['Title'], header.split(',')])).toBe(bank);
   });
 });

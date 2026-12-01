@@ -3,15 +3,8 @@
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { SelectField } from '@/components/select-field';
 import { ApiError } from '@/lib/api/fetcher';
-import { useAccountsControllerFindAll } from '@/lib/api/generated/endpoints/accounts/accounts';
 import { useImportsControllerImportStatement } from '@/lib/api/generated/endpoints/imports/imports';
-import {
-  accountLabel,
-  isBankAccount,
-  type BankAccount,
-} from '@/lib/transactions/accounts';
 import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 import {
   STATEMENT_EXTENSIONS,
@@ -29,20 +22,14 @@ type UploadFormProps = {
 export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
   const fileId = useId();
   const queryClient = useQueryClient();
-  const accounts = useAccountsControllerFindAll();
-  // Statements come from banks, so the manual account can't take them.
-  const bankAccounts = accounts.data?.filter(isBankAccount) ?? [];
   const { mutateAsync } = useImportsControllerImportStatement();
   const [results, setResults] = useState<Result[]>([]);
   const [uploading, setUploading] = useState<string>();
 
   const form = useForm({
-    defaultValues: { accountId: '', files: [] } as UploadValues,
+    defaultValues: { files: [] } as UploadValues,
     validators: { onSubmit: uploadFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const account = bankAccounts.find(({ id }) => id === value.accountId);
-      if (!account) return;
-
       setResults([]);
       onUploadingChange(true);
       const failed: File[] = [];
@@ -50,7 +37,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
       // the others.
       for (const file of value.files) {
         setUploading(file.name);
-        const result = await upload(file, account);
+        const result = await upload(file);
         if (!result.ok) failed.push(file);
         setResults((current) => [...current, result]);
       }
@@ -63,10 +50,10 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
     },
   });
 
-  async function upload(file: File, account: BankAccount): Promise<Result> {
+  async function upload(file: File): Promise<Result> {
     try {
       const { imported, skipped } = await mutateAsync({
-        data: { file, bank: account.bank, accountId: account.id },
+        data: { file },
       });
       return {
         name: file.name,
@@ -85,38 +72,6 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
     }
   }
 
-  if (!accounts.data) {
-    return (
-      <div className="flex flex-col gap-4">
-        {accounts.error ? (
-          <p role="alert">
-            Could not load your accounts. {accounts.error.message}{' '}
-            <button
-              type="button"
-              onClick={() => void accounts.refetch()}
-              className="underline"
-            >
-              Try again
-            </button>
-          </p>
-        ) : (
-          <p className="text-zinc-500">Loading accounts…</p>
-        )}
-        <button type="button" onClick={onClose} className="self-end underline">
-          Close
-        </button>
-      </div>
-    );
-  }
-
-  const accountOptions = [
-    { value: '', label: 'Choose an account' },
-    ...bankAccounts.map((account) => ({
-      value: account.id,
-      label: accountLabel(account),
-    })),
-  ];
-
   return (
     <form
       noValidate
@@ -130,15 +85,6 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
         disabled={uploading !== undefined}
         className="flex min-w-0 flex-col gap-4"
       >
-        <form.Field name="accountId">
-          {(field) => (
-            <SelectField
-              field={field}
-              label="Account"
-              options={accountOptions}
-            />
-          )}
-        </form.Field>
         <form.Field name="files">
           {(field) => {
             const error = field.state.meta.errors[0]?.message;
@@ -167,7 +113,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
                   id={`${fileId}-hint`}
                   className={`text-sm wrap-break-word ${error ? 'text-red-600' : 'text-zinc-500'}`}
                 >
-                  {error ?? 'CSV or XLSX, up to 10 MB each'}
+                  {error ?? 'CSV, XLSX or PDF, up to 10 MB each'}
                 </p>
                 {results.length === 0 && field.state.value.length > 0 && (
                   <ul
@@ -202,8 +148,8 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
         {uploading && <p className="text-zinc-500">Uploading {uploading}…</p>}
       </div>
 
-      <form.Subscribe selector={(state) => state.values}>
-        {({ accountId, files }) => {
+      <form.Subscribe selector={(state) => state.values.files}>
+        {(files) => {
           const hasFailed = results.some(({ ok }) => !ok);
           return (
             <div className="flex justify-end gap-4">
@@ -217,9 +163,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
               </button>
               <button
                 type="submit"
-                disabled={
-                  uploading !== undefined || !accountId || files.length === 0
-                }
+                disabled={uploading !== undefined || files.length === 0}
                 className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {uploading !== undefined

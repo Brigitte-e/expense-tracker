@@ -32,11 +32,10 @@ Card Payment,Current,2026-08-20 10:00:00,2026-08-20 10:00:01,LIDL BARCELONA,-45.
 
 describe('ImportsService', () => {
   let service: ImportsService;
-  const Account = mockModel();
   const Import = mockModel();
   const Transaction = mockModel();
   const client = {
-    orm: { public: { Account, Import, Transaction } },
+    orm: { public: { Import, Transaction } },
     transaction: jest.fn(),
   };
   const transactionsService = {
@@ -46,7 +45,6 @@ describe('ImportsService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    Account.where.mockReturnValue(Account);
     Import.where.mockReturnValue(Import);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -132,10 +130,6 @@ describe('ImportsService', () => {
   });
 
   it("adds the statement's categories and saves its transactions", async () => {
-    Account.first.mockResolvedValue({
-      id: 'account-1',
-      bank: 'REVOLUT',
-    });
     Import.create.mockResolvedValue({ id: 'import-1' });
     transactionsService.createFromImport.mockResolvedValue({
       imported: 1,
@@ -147,8 +141,6 @@ describe('ImportsService', () => {
       userId,
       file: Buffer.from(csv),
       fileName: 'statement.csv',
-      bank: 'REVOLUT',
-      accountId: 'account-1',
     });
 
     expect(result).toEqual({
@@ -160,10 +152,6 @@ describe('ImportsService', () => {
       skipped: 0,
       total: 1,
     });
-    expect(Account.where).toHaveBeenCalledWith({
-      id: 'account-1',
-      userId,
-    });
     expect(Import.create).toHaveBeenCalledWith(
       expect.objectContaining({ userId }),
     );
@@ -173,37 +161,38 @@ describe('ImportsService', () => {
     expect(transactionsService.createFromImport).toHaveBeenCalledWith(
       expect.objectContaining({
         userId,
-        accountId: 'account-1',
         importId: 'import-1',
       }),
     );
   });
 
-  it('rejects a missing account', async () => {
-    Account.first.mockResolvedValue(null);
-
-    await expect(
-      service.importStatement({
-        userId,
-        file: Buffer.from(csv),
-        fileName: 'statement.csv',
-        bank: 'REVOLUT',
-        accountId: 'missing',
-      }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('rejects a file that does not match the selected bank', async () => {
-    Account.first.mockResolvedValue({ id: 'account-1', bank: 'REVOLUT' });
-
+  it('rejects a file it cannot understand, without recording an import', async () => {
     await expect(
       service.importStatement({
         userId,
         file: Buffer.from('not a statement'),
         fileName: 'statement.csv',
-        bank: 'REVOLUT',
-        accountId: 'account-1',
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(Import.create).not.toHaveBeenCalled();
+  });
+
+  it('imports a layout no known bank has', async () => {
+    Import.create.mockResolvedValue({ id: 'import-1' });
+    transactionsService.createFromImport.mockResolvedValue({
+      imported: 1,
+      skipped: 0,
+    });
+
+    await expect(
+      service.importStatement({
+        userId,
+        file: Buffer.from('Date;Details;Amount EUR\n31.01.2026;Shop;-1,50\n'),
+        fileName: 'other.csv',
+      }),
+    ).resolves.toMatchObject({ bank: null, total: 1 });
+    expect(Import.create).toHaveBeenCalledWith(
+      expect.objectContaining({ bank: null }),
+    );
   });
 });

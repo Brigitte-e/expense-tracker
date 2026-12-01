@@ -8,8 +8,6 @@ import {
 } from './interfaces/transaction.interface';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-export const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class ParseTransactionFiltersPipe implements PipeTransform<
@@ -53,14 +51,6 @@ export function parseTransactionFilters(
 
   if (filters.from && filters.to && filters.from > filters.to) {
     throw new BadRequestException('from must be on or before to');
-  }
-
-  const accountId = readString(query.accountId);
-  if (accountId !== undefined) {
-    if (!UUID.test(accountId)) {
-      throw new BadRequestException('accountId must be a UUID');
-    }
-    filters.accountId = accountId;
   }
 
   const minAmount = readNumber(query.minAmount, 'minAmount');

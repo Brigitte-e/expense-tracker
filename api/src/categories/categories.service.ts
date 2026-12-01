@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   FALLBACK_CATEGORY,
   findWinningRule,
+  isUuid,
   IMPORTED_RULE_PRIORITY,
   matchCategory,
   normalizeCategory,
@@ -17,9 +18,6 @@ import {
   type CategoryRuleResponse,
   type CreateCategoryRuleDto,
 } from './category-rules';
-
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type CategoryRuleRow = {
   id: string;
@@ -61,10 +59,31 @@ export class CategoriesService {
       );
   }
 
-  /** Transactions store no category: their descriptions decide it. */
-  async loadMatcher(userId: string): Promise<(description: string) => string> {
-    const rules = await this.loadRules(userId);
-    return (description) => matchCategory(description, rules);
+  /** The category the user chose decides, then the description's rules. */
+  async loadMatcher(
+    userId: string,
+  ): Promise<(description: string, categoryId?: string | null) => string> {
+    const { Category } = this.prisma.client.orm.public;
+    const [rules, categories] = await Promise.all([
+      this.loadRules(userId),
+      Category.where({ userId }).all(),
+    ]);
+    const names = new Map(categories.map(({ id, name }) => [id, name]));
+
+    return (description, categoryId) =>
+      (categoryId ? names.get(categoryId) : undefined) ??
+      matchCategory(description, rules);
+  }
+
+  /** Rejects a category that isn't in the user's list. */
+  async assertOwned(userId: string, categoryId: string): Promise<void> {
+    const category = await this.prisma.client.orm.public.Category.where({
+      id: categoryId,
+      userId,
+    }).first();
+    if (!category) {
+      throw new BadRequestException(`Unknown category: ${categoryId}`);
+    }
   }
 
   /**
@@ -206,7 +225,7 @@ export class CategoriesService {
   }
 
   private async resolveCategory(userId: string, categoryId: string) {
-    if (UUID.test(categoryId)) {
+    if (isUuid(categoryId)) {
       const byId = await this.prisma.client.orm.public.Category.where({
         id: categoryId,
         userId,

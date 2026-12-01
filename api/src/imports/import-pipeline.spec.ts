@@ -4,7 +4,7 @@ import {
   matchCategory,
   SEED_CATEGORY_RULES,
 } from '../categories/category-rules';
-import { resolveStatementParser } from './parsers/resolve-parser';
+import { readStatement } from './parsers/read-statement';
 import { RevolutParser } from './parsers/revolut.parser';
 
 const csv = `Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance
@@ -15,8 +15,7 @@ Card Payment,Current,2026-08-23 18:00:00,2026-08-23 18:00:01,UNKNOWN CAFE,-8.00,
 `;
 
 async function parseAndCategorize(file: Buffer) {
-  const parser = resolveStatementParser(file);
-  const transactions = await parser.parse(file);
+  const { transactions } = await readStatement(file);
   return transactions.map((transaction) => ({
     ...transaction,
     category: matchCategory(transaction.description, SEED_CATEGORY_RULES),

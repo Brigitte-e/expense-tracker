@@ -8,7 +8,8 @@ import {
   MAX_AMOUNT,
   TRANSACTION_TYPES,
 } from './interfaces/transaction.interface';
-import { parseDateOnly, UUID } from './parse-transaction-filters.pipe';
+import { isUuid } from '../categories/category-rules';
+import { parseDateOnly } from './parse-transaction-filters.pipe';
 
 @Injectable()
 export class ParseCreateTransactionPipe implements PipeTransform<
@@ -38,13 +39,8 @@ export function parseCreateTransaction(body: unknown): CreateTransactionInput {
 export function parseUpdateTransaction(body: unknown): UpdateTransactionInput {
   const record = readRecord(body);
 
-  if (typeof record.accountId !== 'string' || !UUID.test(record.accountId)) {
-    throw new BadRequestException('accountId must be a UUID');
-  }
-
   return {
     ...readFields(record),
-    accountId: record.accountId,
     currency:
       record.currency === undefined || record.currency === null
         ? null
@@ -82,7 +78,22 @@ function readFields(record: Record<string, unknown>) {
     merchant: readText(record.merchant, 'merchant'),
     amount: readAmount(record.amount),
     type: record.type,
+    ...(record.categoryId !== undefined && {
+      categoryId: readCategoryId(record.categoryId),
+    }),
   };
+}
+
+function readCategoryId(value: unknown): string | null {
+  if (value === null) {
+    return null;
+  }
+
+  if (typeof value !== 'string' || !isUuid(value)) {
+    throw new BadRequestException('categoryId must be a UUID');
+  }
+
+  return value.toLowerCase();
 }
 
 function readText(value: unknown, name: string): string | null {

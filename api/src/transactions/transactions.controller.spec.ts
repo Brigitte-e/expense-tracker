@@ -12,8 +12,8 @@ const transaction = {
   amount: 9.99,
   currency: 'EUR',
   type: 'EXPENSE' as const,
-  accountId: '22222222-2222-4222-8222-222222222222',
   importId: null,
+  categoryId: null,
   createdAt: '2026-08-20T10:00:00.000Z',
 };
 
@@ -86,7 +86,6 @@ describe('TransactionsController', () => {
     const create = { ...fields, currency: 'EUR' };
     const update = {
       ...fields,
-      accountId: transaction.accountId,
       currency: null,
     };
     transactionsService.create.mockResolvedValue(transaction);

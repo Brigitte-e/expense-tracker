@@ -11,10 +11,10 @@ import {
 } from '@/lib/api/generated/endpoints/transactions/transactions';
 import {
   CreateTransactionBodyType as Type,
-  type AccountDto,
+  type CategoryDto,
   type TransactionDto,
 } from '@/lib/api/generated/model';
-import { isBankAccount } from '@/lib/transactions/accounts';
+import { createCategoryLookup } from '@/lib/transactions/categories';
 import { formatEnum } from '@/lib/transactions/format';
 import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 import {
@@ -31,17 +31,18 @@ const TYPE_OPTIONS = Object.values(Type).map((value) => ({
 }));
 
 type TransactionDialogProps = {
+  /** Undefined until loaded. */
+  categories: CategoryDto[] | undefined;
   /** The transaction to edit. Without one, the dialog adds a new one. */
   transaction?: TransactionDto;
-  accounts: AccountDto[];
   onClose: () => void;
   onSaved: (transaction: TransactionDto) => void;
 };
 
 /** Modal, open while mounted, that adds or edits a transaction. */
 export function TransactionDialog({
+  categories,
   transaction,
-  accounts,
   onClose,
   onSaved,
 }: TransactionDialogProps) {
@@ -87,13 +88,24 @@ export function TransactionDialog({
     },
   });
 
-  // Only the manual account's currency can be changed: the API keeps a bank's.
-  const isManual =
-    !transaction ||
-    accounts.some(
-      (account) =>
-        account.id === transaction.accountId && !isBankAccount(account),
-    );
+  // The API keeps an imported transaction's currency.
+  const isImported = Boolean(transaction?.importId);
+
+  const categoryOf = createCategoryLookup(categories ?? []);
+  const categoryOptions = categories?.map(({ id, name }) => ({
+    value: id,
+    label: formatEnum(name),
+  })) ?? [{ value: '', label: 'Other' }];
+
+  /** What the rules make of a description: Other when none match. */
+  function defaultCategoryId(description: string): string | undefined {
+    // Trimmed like the description that gets saved.
+    const name = categoryOf({
+      description: description.trim(),
+      categoryId: null,
+    });
+    return categories?.find((category) => category.name === name)?.id;
+  }
 
   const currencies =
     transaction && !CURRENCIES.includes(transaction.currency)
@@ -140,7 +152,7 @@ export function TransactionDialog({
                 <TextField
                   field={field}
                   label="Description"
-                  hint="Your category rules use this to choose the category"
+                  hint="Your category rules use this unless you choose a category"
                   autoComplete="off"
                   autoFocus
                 />
@@ -171,11 +183,28 @@ export function TransactionDialog({
                 field={field}
                 label="Currency"
                 options={currencyOptions}
-                disabled={!isManual}
-                hint={isManual ? undefined : 'Set by the bank account'}
+                disabled={isImported}
+                hint={isImported ? 'Set by the bank statement' : undefined}
               />
             )}
           </form.Field>
+          <div className="sm:col-span-2">
+            <form.Subscribe selector={(state) => state.values.description}>
+              {(description) => (
+                <form.Field name="categoryId">
+                  {(field) => (
+                    <SelectField
+                      field={field}
+                      label="Category"
+                      options={categoryOptions}
+                      emptyValue={defaultCategoryId(description)}
+                      disabled={!categories}
+                    />
+                  )}
+                </form.Field>
+              )}
+            </form.Subscribe>
+          </div>
           <div className="sm:col-span-2">
             <form.Field name="merchant">
               {(field) => (

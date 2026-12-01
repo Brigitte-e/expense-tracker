@@ -44,7 +44,7 @@ describe('CategoriesService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    Category.all.mockReset();
+    Category.all.mockReset().mockResolvedValue([]);
     Category.where.mockReturnValue(Category);
     CategoryRule.where.mockReturnValue(CategoryRule);
     CategoryRule.all.mockResolvedValue([]);
@@ -78,6 +78,30 @@ describe('CategoriesService', () => {
     expect(categoryOf('Starbucks Rambla')).toBe('COFFEE AND CAKE');
     expect(categoryOf('UNKNOWN CAFE')).toBe('OTHER');
     expect(CategoryRule.where).toHaveBeenCalledWith({ userId });
+  });
+
+  it('puts the category the user chose before the rules', async () => {
+    const other = { id: 'cat-other', name: 'OTHER' };
+    Category.all.mockResolvedValue([restaurants, other]);
+    CategoryRule.all.mockResolvedValue([starbucksRule]);
+
+    const categoryOf = await service.loadMatcher(userId);
+
+    expect(categoryOf('Starbucks', other.id)).toBe('OTHER');
+    expect(categoryOf('Unknown', restaurants.id)).toBe('RESTAURANTS');
+    expect(categoryOf('Starbucks', null)).toBe('RESTAURANTS');
+    expect(Category.where).toHaveBeenCalledWith({ userId });
+  });
+
+  it("only accepts the user's own categories", async () => {
+    Category.first.mockResolvedValueOnce(restaurants);
+    await service.assertOwned(userId, restaurants.id);
+    expect(Category.where).toHaveBeenCalledWith({ id: restaurants.id, userId });
+
+    Category.first.mockResolvedValueOnce(null);
+    await expect(
+      service.assertOwned(userId, restaurants.id),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('lists categories with their rules, OTHER last', async () => {

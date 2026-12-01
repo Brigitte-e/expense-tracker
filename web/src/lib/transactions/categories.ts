@@ -4,8 +4,8 @@ import { formatEnum } from './format';
 const FALLBACK_CATEGORY = 'OTHER';
 
 /**
- * Transactions have no category of their own: the rules in the user's list
- * decide it. The winner is the highest priority, then the longest pattern, then
+ * The category the user chose for a transaction. Without one, the rules in the
+ * list decide it. The winner is the highest priority, then the longest pattern, then
  * alphabetical order. The API filters and sums by category the same way
  * (findWinningRule in api/src/categories/category-rules.ts); keep the two in
  * step.
@@ -22,7 +22,15 @@ export function createCategoryLookup(categories: CategoryDto[]) {
         (a.pattern < b.pattern ? -1 : 1),
     );
 
-  return ({ description }: Pick<TransactionDto, 'description'>): string => {
+  const names = new Map(categories.map(({ id, name }) => [id, name]));
+
+  return ({
+    description,
+    categoryId,
+  }: Pick<TransactionDto, 'description' | 'categoryId'>): string => {
+    const chosen = categoryId && names.get(categoryId);
+    if (chosen) return chosen;
+
     const text = description.toUpperCase();
     const winner = rules.find(({ pattern }) =>
       text.includes(pattern.toUpperCase()),

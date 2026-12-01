@@ -23,7 +23,6 @@ export type TransactionsControllerFindAllParams = {
   maxAmount?: number;
   /** @minimum 0 */
   minAmount?: number;
-  accountId?: string;
   to?: string;
   from?: string;
   type?: TransactionsControllerFindAllType;

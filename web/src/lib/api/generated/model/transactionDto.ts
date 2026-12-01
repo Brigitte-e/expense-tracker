@@ -16,8 +16,12 @@ export interface TransactionDto {
   amount: number;
   currency: string;
   type: TransactionDtoType;
-  accountId: string;
   /** @nullable */
   importId: string | null;
+  /**
+     * Chosen by the user. Null leaves it to the category rules.
+     * @nullable
+     */
+  categoryId: string | null;
   createdAt: string;
 }

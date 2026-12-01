@@ -18,6 +18,11 @@ export interface CreateTransactionBody {
      */
   amount: number;
   type: CreateTransactionBodyType;
+  /**
+     * Null leaves it to the category rules. Omit it when editing to keep it.
+     * @nullable
+     */
+  categoryId?: string | null;
   /** ISO 4217 code */
   currency: string;
 }

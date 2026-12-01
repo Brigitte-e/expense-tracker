@@ -1,5 +1,31 @@
 import { createHash } from 'node:crypto';
 
+/** Tells a statement's transactions apart, whichever file they come from. */
+export function statementHash(input: {
+  userId: string;
+  date: Date;
+  amount: number;
+  currency: string;
+  type: string;
+  description: string;
+}): string {
+  const payload = [
+    'statement',
+    input.userId,
+    formatLocalDay(input.date),
+    input.amount.toFixed(2),
+    input.currency,
+    input.type,
+    input.description,
+  ].join('\n');
+
+  return createHash('sha256').update(payload).digest('hex');
+}
+
+/**
+ * The hash of transactions added by hand, and of those imported when
+ * transactions still had an account.
+ */
 export function transactionHash(input: {
   date: Date;
   amount: number;

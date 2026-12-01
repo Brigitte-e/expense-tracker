@@ -11,6 +11,7 @@ import type { ImportDtoStatus } from './importDtoStatus';
 export interface ImportDto {
   id: string;
   fileName: string;
+  /** @nullable */
   bank: ImportDtoBank;
   status: ImportDtoStatus;
   /** Transactions that came from this import */

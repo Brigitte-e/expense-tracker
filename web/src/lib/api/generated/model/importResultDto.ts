@@ -11,6 +11,7 @@ import type { ImportResultDtoStatus } from './importResultDtoStatus';
 export interface ImportResultDto {
   id: string;
   fileName: string;
+  /** @nullable */
   bank: ImportResultDtoBank;
   status: ImportResultDtoStatus;
   /** New transactions added */

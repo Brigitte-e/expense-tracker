@@ -17,8 +17,9 @@ export interface Transaction {
   amount: number;
   currency: string;
   type: TransactionType;
-  accountId: string;
   importId: string | null;
+  /** Chosen by the user. Null leaves it to the category rules. */
+  categoryId: string | null;
   createdAt: string;
 }
 
@@ -31,17 +32,18 @@ interface TransactionFields {
   merchant: string | null;
   amount: number;
   type: TransactionType;
+  /** Null leaves it to the rules. Without one, an edit changes nothing. */
+  categoryId?: string | null;
 }
 
-/** What a user enters to add a transaction, to their manual account. */
+/** What a user enters to add a transaction. */
 export interface CreateTransactionInput extends TransactionFields {
   currency: string;
 }
 
 /** What a user enters to edit a transaction. */
 export interface UpdateTransactionInput extends TransactionFields {
-  accountId: string;
-  /** Only used in the manual account. Others have their own. */
+  /** Not used for imported transactions, which keep the statement's. */
   currency: string | null;
 }
 
@@ -63,7 +65,6 @@ export interface TransactionFilters {
   type?: TransactionType;
   from?: string;
   to?: string;
-  accountId?: string;
   minAmount?: number;
   maxAmount?: number;
   search?: string;

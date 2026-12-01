@@ -11,7 +11,6 @@ describe('parseUpdateTransaction', () => {
     merchant: 'Cafe',
     amount: 3.5,
     type: 'EXPENSE',
-    accountId: '33333333-3333-4333-8333-333333333333',
     currency: 'EUR',
   };
 
@@ -34,6 +33,16 @@ describe('parseUpdateTransaction', () => {
     },
   );
 
+  it.each([null, '22222222-2222-4222-8222-222222222222'])(
+    'accepts the category %p',
+    (categoryId) => {
+      expect(parseUpdateTransaction({ ...valid, categoryId })).toEqual({
+        ...valid,
+        categoryId,
+      });
+    },
+  );
+
   it.each([null, 'text', []])('rejects the body %p', (body) => {
     expect(() => parseUpdateTransaction(body)).toThrow(BadRequestException);
   });
@@ -51,7 +60,9 @@ describe('parseUpdateTransaction', () => {
     { amount: Infinity },
     { amount: '3.5' },
     { type: 'OTHER' },
-    { accountId: 'abc' },
+    { categoryId: 'OTHER' },
+    { categoryId: '' },
+    { categoryId: 5 },
     { currency: 'eur' },
     { currency: 'ABC' },
   ])('rejects %p', (change) => {

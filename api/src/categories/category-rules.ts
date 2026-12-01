@@ -75,6 +75,13 @@ export interface CategoryResponse {
   rules: { id: string; pattern: string; priority: number }[];
 }
 
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
+
 /** Category names are stored trimmed and in upper case. */
 export function normalizeCategory(name: string): string {
   return name.trim().toUpperCase();

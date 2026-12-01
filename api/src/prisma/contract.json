@@ -138,21 +138,6 @@
               }
             },
             "relations": {
-              "transactions": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "accountId"
-                  ]
-                },
-                "to": {
-                  "model": "Transaction",
-                  "namespace": "public"
-                }
-              },
               "user": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -239,6 +224,21 @@
                 },
                 "to": {
                   "model": "CategoryRule",
+                  "namespace": "public"
+                }
+              },
+              "transactions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "categoryId"
+                  ]
+                },
+                "to": {
+                  "model": "Transaction",
                   "namespace": "public"
                 }
               },
@@ -375,7 +375,7 @@
           "Import": {
             "fields": {
               "bank": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -489,13 +489,6 @@
           },
           "Transaction": {
             "fields": {
-              "accountId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
               "amount": {
                 "nullable": false,
                 "type": {
@@ -505,6 +498,13 @@
                     "precision": 19,
                     "scale": 4
                   }
+                }
+              },
+              "categoryId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
                 }
               },
               "createdAt": {
@@ -585,19 +585,19 @@
               }
             },
             "relations": {
-              "account": {
+              "category": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
-                    "accountId"
+                    "categoryId"
                   ],
                   "targetFields": [
                     "id"
                   ]
                 },
                 "to": {
-                  "model": "Account",
+                  "model": "Category",
                   "namespace": "public"
                 }
               },
@@ -636,11 +636,11 @@
             },
             "storage": {
               "fields": {
-                "accountId": {
-                  "column": "accountId"
-                },
                 "amount": {
                   "column": "amount"
+                },
+                "categoryId": {
+                  "column": "categoryId"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -1094,7 +1094,7 @@
                 "bank": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false,
+                  "nullable": true,
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Bank",
@@ -1190,11 +1190,6 @@
                 }
               ],
               "columns": {
-                "accountId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
                 "amount": {
                   "codecId": "pg/numeric@1",
                   "dataType": "pg/numeric",
@@ -1203,6 +1198,11 @@
                     "precision": 19,
                     "scale": 4
                   }
+                },
+                "categoryId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
                 },
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
@@ -1287,11 +1287,11 @@
                 },
                 {
                   "index": {
-                    "name": "transactions_accountId_idx_cbfb3085"
+                    "name": "transactions_categoryId_idx_15c304f2"
                   },
                   "source": {
                     "columns": [
-                      "accountId"
+                      "categoryId"
                     ],
                     "namespaceId": "public",
                     "tableName": "transactions"
@@ -1301,7 +1301,7 @@
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "accounts"
+                    "tableName": "categories"
                   }
                 },
                 {
@@ -1327,19 +1327,10 @@
               "indexes": [
                 {
                   "columns": [
-                    "accountId",
-                    "date"
+                    "categoryId"
                   ],
-                  "name": "transactions_accountId_date_idx_ea3a8ef5",
-                  "prefix": "transactions_accountId_date_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "accountId"
-                  ],
-                  "name": "transactions_accountId_idx_cbfb3085",
-                  "prefix": "transactions_accountId_idx",
+                  "name": "transactions_categoryId_idx_15c304f2",
+                  "prefix": "transactions_categoryId_idx",
                   "unique": false
                 },
                 {
@@ -1455,7 +1446,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e3c637f535c21e2d06176d173d0173b75a32d9e9a7577003fda5a65c0a927941"
+    "storageHash": "382f7a4ba879525cfa7c301923cb9f6323a2de3d000de32fec61bc6a69037f64"
   },
   "execution": {
     "executionHash": "a249c8928439baf9ecddd5a294ece24fb92cfef56d22df361e4003071e44eccc",

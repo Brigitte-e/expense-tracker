@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 
-export const MANUAL_ACCOUNT_NAME = 'Manual';
-
 /**
- * The id of the account holding the transactions a user adds by hand. It's
- * derived from the user's id, so concurrent requests can't create two.
+ * Part of the hash of transactions added by hand. It's the id of the account
+ * that held them when transactions had one, so it can't change.
  */
 export function manualAccountId(userId: string): string {
   const hash = createHash('sha256').update(`manual\n${userId}`).digest('hex');

@@ -1,8 +1,4 @@
-import type {
-  AccountDto,
-  CategoryDto,
-  TransactionDto,
-} from '@/lib/api/generated/model';
+import type { CategoryDto, TransactionDto } from '@/lib/api/generated/model';
 import { createCategoryLookup } from '@/lib/transactions/categories';
 import {
   formatAmountNumber,
@@ -12,7 +8,6 @@ import {
 
 type TransactionTableProps = {
   transactions: TransactionDto[];
-  accounts: AccountDto[];
   /** Undefined until loaded. */
   categories: CategoryDto[] | undefined;
   onEdit: (transaction: TransactionDto) => void;
@@ -21,17 +16,14 @@ type TransactionTableProps = {
 
 export function TransactionTable({
   transactions,
-  accounts,
   categories,
   onEdit,
   onRemove,
 }: TransactionTableProps) {
-  const accountNames = new Map(accounts.map(({ id, name }) => [id, name]));
-
   const categoryOf = categories && createCategoryLookup(categories);
 
   return (
-    // Category, account and actions move under the description on small screens.
+    // Category and actions move under the description on small screens.
     <table className="w-full table-fixed text-left text-sm">
       <caption className="sr-only">Transactions, newest first</caption>
       <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800">
@@ -50,12 +42,6 @@ export function TransactionTable({
             className="hidden w-36 py-2 pr-4 font-medium md:table-cell"
           >
             Category
-          </th>
-          <th
-            scope="col"
-            className="hidden w-32 py-2 pr-4 font-medium md:table-cell"
-          >
-            Account
           </th>
           <th scope="col" className="w-28 py-2 text-right md:w-32 font-medium">
             Amount
@@ -76,7 +62,6 @@ export function TransactionTable({
           const category = categoryOf
             ? formatEnum(categoryOf(transaction))
             : '—';
-          const account = accountNames.get(transaction.accountId);
           const actions = (
             <RowActions
               transaction={transaction}
@@ -96,15 +81,10 @@ export function TransactionTable({
                 {transaction.merchant && (
                   <p className="text-zinc-500">{transaction.merchant}</p>
                 )}
-                <p className="text-zinc-500 md:hidden">
-                  {account ? `${category} · ${account}` : category}
-                </p>
+                <p className="text-zinc-500 md:hidden">{category}</p>
                 <div className="-ml-2 md:hidden">{actions}</div>
               </td>
               <td className="hidden py-3 pr-4 md:table-cell">{category}</td>
-              <td className="hidden py-3 pr-4 wrap-break-word md:table-cell">
-                {account ?? '—'}
-              </td>
               <td
                 className={`py-3 text-right font-medium wrap-break-word tabular-nums ${
                   transaction.type === 'INCOME'

@@ -1,8 +1,8 @@
 import { FileValidator } from '@nestjs/common';
 
-const ALLOWED_NAME = /\.(csv|xlsx|xls)$/i;
+const ALLOWED_NAME = /\.(csv|xlsx|pdf)$/i;
 const ALLOWED_MIME =
-  /^(text\/csv|text\/plain|application\/csv|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/octet-stream)$/i;
+  /^(text\/csv|text\/plain|application\/pdf|application\/csv|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/octet-stream)$/i;
 
 export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
 
@@ -36,6 +36,6 @@ export class StatementFileValidator extends FileValidator {
   }
 
   buildErrorMessage(): string {
-    return 'Only CSV and XLSX statement files are allowed';
+    return 'Only CSV, XLSX and PDF statement files are allowed';
   }
 }

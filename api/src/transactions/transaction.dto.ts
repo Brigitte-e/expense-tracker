@@ -29,11 +29,16 @@ export class TransactionDto {
   @ApiProperty({ type: String, enum: TRANSACTION_TYPES })
   type: string;
 
-  @ApiProperty({ type: String, format: 'uuid' })
-  accountId: string;
-
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   importId: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Chosen by the user. Null leaves it to the category rules.',
+  })
+  categoryId: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: string;
@@ -60,6 +65,16 @@ class TransactionBody {
 
   @ApiProperty({ type: String, enum: TRANSACTION_TYPES })
   type: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    required: false,
+    description:
+      'Null leaves it to the category rules. Omit it when editing to keep it.',
+  })
+  categoryId?: string | null;
 }
 
 export class CreateTransactionBody extends TransactionBody {
@@ -68,13 +83,10 @@ export class CreateTransactionBody extends TransactionBody {
 }
 
 export class UpdateTransactionBody extends TransactionBody {
-  @ApiProperty({ type: String, format: 'uuid' })
-  accountId: string;
-
   @ApiProperty({
     type: String,
     example: 'EUR',
-    description: 'ISO 4217 code. Only used in the manual account.',
+    description: 'ISO 4217 code. Ignored for imported transactions.',
     nullable: true,
     required: false,
   })

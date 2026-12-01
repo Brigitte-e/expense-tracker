@@ -157,8 +157,6 @@ export const getImportsControllerImportStatementUrl = () => {
 export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResultDto> => {
     const formData = new FormData();
 formData.append(`file`, importStatementBody.file);
-formData.append(`bank`, importStatementBody.bank);
-formData.append(`accountId`, importStatementBody.accountId);
 
   return apiFetch<ImportResultDto>(getImportsControllerImportStatementUrl(),
   {

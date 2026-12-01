@@ -51,7 +51,7 @@ export function DocumentsView() {
             <div className="min-w-0">
               <p className="font-medium wrap-break-word">{document.fileName}</p>
               <p className="text-zinc-500">
-                {formatEnum(document.bank)} ·{' '}
+                {document.bank && `${formatEnum(document.bank)} · `}
                 <time dateTime={document.createdAt}>
                   {formatLocalDate(document.createdAt)}
                 </time>{' '}

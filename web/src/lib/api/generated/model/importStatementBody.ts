@@ -5,10 +5,7 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { ImportStatementBodyBank } from './importStatementBodyBank';
 
 export interface ImportStatementBody {
   file: Blob | File;
-  bank: ImportStatementBodyBank;
-  accountId: string;
 }

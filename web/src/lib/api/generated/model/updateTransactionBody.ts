@@ -18,9 +18,13 @@ export interface UpdateTransactionBody {
      */
   amount: number;
   type: UpdateTransactionBodyType;
-  accountId: string;
   /**
-     * ISO 4217 code. Only used in the manual account.
+     * Null leaves it to the category rules. Omit it when editing to keep it.
+     * @nullable
+     */
+  categoryId?: string | null;
+  /**
+     * ISO 4217 code. Ignored for imported transactions.
      * @nullable
      */
   currency?: string | null;

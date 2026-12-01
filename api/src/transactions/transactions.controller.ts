@@ -64,12 +64,6 @@ export class TransactionsController {
     example: '2026-01-31',
     required: false,
   })
-  @ApiQuery({
-    name: 'accountId',
-    type: String,
-    format: 'uuid',
-    required: false,
-  })
   @ApiQuery({ name: 'minAmount', type: Number, minimum: 0, required: false })
   @ApiQuery({ name: 'maxAmount', type: Number, minimum: 0, required: false })
   @ApiQuery({ name: 'search', type: String, required: false })

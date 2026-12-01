@@ -23,7 +23,6 @@ export * from './importResultDto';
 export * from './importResultDtoBank';
 export * from './importResultDtoStatus';
 export * from './importStatementBody';
-export * from './importStatementBodyBank';
 export * from './publicUserDto';
 export * from './transactionDto';
 export * from './transactionDtoType';

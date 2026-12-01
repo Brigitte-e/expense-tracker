@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -29,22 +28,14 @@ import {
   type ImportResponse,
   type ImportResult,
 } from './imports.service';
-import { ParseBankPipe } from './parse-bank.pipe';
 import {
   MAX_STATEMENT_BYTES,
   StatementFileValidator,
 } from './statement-file.validator';
-import { BANKS, type Bank } from './types/bank';
 
 class ImportStatementBody {
   @ApiProperty({ type: 'string', format: 'binary' })
   file: unknown;
-
-  @ApiProperty({ type: String, enum: BANKS, example: BANKS[0] })
-  bank: Bank;
-
-  @ApiProperty({ type: String, format: 'uuid' })
-  accountId: string;
 }
 
 type StatementUpload = {
@@ -93,15 +84,11 @@ export class ImportsController {
       }),
     )
     file: StatementUpload,
-    @Body('bank', ParseBankPipe) bank: Bank,
-    @Body('accountId', ParseUUIDPipe) accountId: string,
   ): Promise<ImportResult> {
     return this.importsService.importStatement({
       userId: user.id,
       file: file.buffer,
       fileName: file.originalname,
-      bank,
-      accountId,
     });
   }
 }

@@ -47,17 +47,12 @@ describe('ImportsController', () => {
     importsService.importStatement.mockResolvedValue(result);
 
     await expect(
-      controller.importStatement(
-        user,
-        {
-          buffer: Buffer.from('csv'),
-          originalname: 'statement.csv',
-          mimetype: 'text/csv',
-          size: 3,
-        },
-        'REVOLUT',
-        '33333333-3333-4333-8333-333333333333',
-      ),
+      controller.importStatement(user, {
+        buffer: Buffer.from('csv'),
+        originalname: 'statement.csv',
+        mimetype: 'text/csv',
+        size: 3,
+      }),
     ).resolves.toEqual(result);
     expect(importsService.importStatement).toHaveBeenCalledWith(
       expect.objectContaining({ userId: user.id }),

@@ -7,15 +7,14 @@ import {
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
-import { parserForBank } from './parsers/resolve-parser';
-import { readSpreadsheet } from './parsers/spreadsheet';
-import { Bank } from './types/bank';
+import { readStatement } from './parsers/read-statement';
+import type { Bank } from './types/bank';
 import type { ImportStatus } from './types/import-status';
 
 export interface ImportResult {
   id: string;
   fileName: string;
-  bank: Bank;
+  bank: Bank | null;
   status: 'COMPLETED';
   imported: number;
   skipped: number;
@@ -25,7 +24,7 @@ export interface ImportResult {
 export interface ImportResponse {
   id: string;
   fileName: string;
-  bank: Bank;
+  bank: Bank | null;
   status: ImportStatus;
   transactionCount: number;
   createdAt: string;
@@ -83,44 +82,20 @@ export class ImportsService {
     userId: string;
     file: Buffer;
     fileName: string;
-    bank: Bank;
-    accountId: string;
   }): Promise<ImportResult> {
-    const account = await this.prisma.client.orm.public.Account.where({
-      id: input.accountId,
-      userId: input.userId,
-    }).first();
-
-    if (!account) {
-      throw new NotFoundException(`Account ${input.accountId} not found`);
-    }
-
-    if (account.bank !== input.bank) {
-      throw new BadRequestException(
-        `Account bank is ${account.bank}, expected ${input.bank}`,
-      );
-    }
-
-    const parser = parserForBank(input.bank);
-    if (!parser.matches(readSpreadsheet(input.file))) {
-      throw new BadRequestException(
-        `File is not a valid ${input.bank} statement`,
-      );
-    }
+    const { bank, transactions } = await readStatement(input.file);
 
     const importRecord = await this.prisma.client.orm.public.Import.create({
       fileName: input.fileName,
-      bank: input.bank,
+      bank,
       status: 'PROCESSING',
       userId: input.userId,
     });
 
     try {
-      const transactions = await parser.parse(input.file);
       await this.categoriesService.addFromStatement(input.userId, transactions);
       const result = await this.transactionsService.createFromImport({
         userId: input.userId,
-        accountId: input.accountId,
         importId: importRecord.id,
         transactions,
       });
@@ -132,7 +107,7 @@ export class ImportsService {
       return {
         id: importRecord.id,
         fileName: input.fileName,
-        bank: input.bank,
+        bank,
         status: 'COMPLETED',
         imported: result.imported,
         skipped: result.skipped,

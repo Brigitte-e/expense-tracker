@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.0.1
  */
 
-export type ImportStatementBodyBank = typeof ImportStatementBodyBank[keyof typeof ImportStatementBodyBank];
+export type ImportResultDtoBank = typeof ImportResultDtoBank[keyof typeof ImportResultDtoBank];
 
 
-export const ImportStatementBodyBank = {
+export const ImportResultDtoBank = {
   REVOLUT: 'REVOLUT',
   MONOBANK: 'MONOBANK',
   PRIVAT: 'PRIVAT',

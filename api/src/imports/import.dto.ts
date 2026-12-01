@@ -10,8 +10,8 @@ export class ImportResultDto {
   @ApiProperty({ type: String })
   fileName: string;
 
-  @ApiProperty({ type: String, enum: BANKS })
-  bank: string;
+  @ApiProperty({ type: String, enum: BANKS, nullable: true })
+  bank: string | null;
 
   @ApiProperty({ type: String, enum: ['COMPLETED'] })
   status: string;
@@ -37,8 +37,8 @@ export class ImportDto {
   @ApiProperty({ type: String })
   fileName: string;
 
-  @ApiProperty({ type: String, enum: BANKS })
-  bank: string;
+  @ApiProperty({ type: String, enum: BANKS, nullable: true })
+  bank: string | null;
 
   @ApiProperty({ type: String, enum: IMPORT_STATUSES })
   status: string;

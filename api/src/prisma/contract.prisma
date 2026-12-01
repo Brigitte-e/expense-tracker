@@ -45,8 +45,7 @@ model Account {
   createdAt TimestamptzString @default(now())
 
   userId Uuid
-  user     User          @relation(fields: [userId], references: [id])
-  transactions Transaction[]
+  user   User @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@map("accounts")
@@ -60,6 +59,7 @@ model Category {
   userId Uuid
   user  User           @relation(fields: [userId], references: [id])
   rules CategoryRule[]
+  transactions Transaction[]
 
   @@unique([userId, name])
   @@map("categories")
@@ -82,7 +82,8 @@ model CategoryRule {
 model Import {
   id        Uuid              @id @onCreate(uuid())
   fileName  String
-  bank      Bank
+  // Null when the file's layout isn't one of the known banks'.
+  bank      Bank?
   status    ImportStatus
   createdAt TimestamptzString @default(now())
 
@@ -106,15 +107,16 @@ model Transaction {
   createdAt       TimestamptzString @default(now())
 
   userId     Uuid
-  accountId  Uuid
   importId   Uuid?
+  // Chosen by the user. Null leaves it to the category rules.
+  categoryId Uuid?
 
   user     User     @relation(fields: [userId], references: [id])
-  account  Account  @relation(fields: [accountId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id])
   import   Import?  @relation(fields: [importId], references: [id])
 
   @@index([userId, date])
-  @@index([accountId, date])
+  @@index([categoryId])
   @@check(expression: sql`amount > 0`, name: "transaction_amount_positive")
   @@map("transactions")
 }

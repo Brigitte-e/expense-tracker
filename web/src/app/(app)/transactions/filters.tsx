@@ -7,10 +7,8 @@ import { SelectField } from '@/components/select-field';
 import { TextField } from '@/components/text-field';
 import {
   TransactionsControllerFindAllType as Type,
-  type AccountDto,
   type CategoryDto,
 } from '@/lib/api/generated/model';
-import { accountLabel } from '@/lib/transactions/accounts';
 import { toCategoryOptions } from '@/lib/transactions/categories';
 import {
   filterFormSchema,
@@ -28,7 +26,6 @@ const TYPE_OPTIONS = [
 type FiltersProps = {
   /** The applied filters. The form edits a draft of them. */
   filters: FilterValues;
-  accounts: AccountDto[];
   categories: CategoryDto[];
   clearHref: string;
   onApply: (filters: FilterValues) => void;
@@ -36,7 +33,6 @@ type FiltersProps = {
 
 export function Filters({
   filters,
-  accounts,
   categories,
   clearHref,
   onApply,
@@ -68,21 +64,6 @@ export function Filters({
   // Still loading, or a link to a category that doesn't exist.
   if (!categoryOptions.some(({ value }) => value === filters.category)) {
     categoryOptions.push(toOption(filters.category));
-  }
-
-  const accountOptions = [
-    { value: '', label: 'All accounts' },
-    ...accounts.map((account) => ({
-      value: account.id,
-      label: accountLabel(account),
-    })),
-  ];
-  // Still loading, or a link to an account that doesn't exist.
-  if (!accountOptions.some(({ value }) => value === filters.accountId)) {
-    accountOptions.push({
-      value: filters.accountId,
-      label: 'Selected account',
-    });
   }
 
   return (
@@ -119,15 +100,6 @@ export function Filters({
         <form.Field name="type">
           {(field) => (
             <SelectField field={field} label="Type" options={TYPE_OPTIONS} />
-          )}
-        </form.Field>
-        <form.Field name="accountId">
-          {(field) => (
-            <SelectField
-              field={field}
-              label="Account"
-              options={accountOptions}
-            />
           )}
         </form.Field>
         <form.Field name="from">

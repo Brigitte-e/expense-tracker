@@ -4,7 +4,6 @@ import { keepPreviousData } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { useAccountsControllerFindAll } from '@/lib/api/generated/endpoints/accounts/accounts';
 import { useCategoriesControllerFindAll } from '@/lib/api/generated/endpoints/categories/categories';
 import { useTransactionsControllerFindAll } from '@/lib/api/generated/endpoints/transactions/transactions';
 import type { TransactionDto } from '@/lib/api/generated/model';
@@ -29,7 +28,6 @@ export function TransactionsView() {
   const searchParams = useSearchParams();
   const params = parseListParams(searchParams);
 
-  const { data: accounts = [] } = useAccountsControllerFindAll();
   const { data: categories } = useCategoriesControllerFindAll();
   const { data, error, isPlaceholderData, refetch, isFetching } =
     useTransactionsControllerFindAll(toApiParams(params), {
@@ -125,7 +123,6 @@ export function TransactionsView() {
       >
         <TransactionTable
           transactions={data.items}
-          accounts={accounts}
           categories={categories}
           onEdit={(transaction) => openDialog({ name: 'edit', transaction })}
           onRemove={(transaction) =>
@@ -149,7 +146,6 @@ export function TransactionsView() {
     <>
       <Filters
         filters={params.filters}
-        accounts={accounts}
         categories={categories ?? []}
         clearHref={clearHref}
         onApply={(filters) =>
@@ -191,8 +187,8 @@ export function TransactionsView() {
       )}
       {(dialog?.name === 'add' || dialog?.name === 'edit') && (
         <TransactionDialog
+          categories={categories}
           transaction={dialog.name === 'edit' ? dialog.transaction : undefined}
-          accounts={accounts}
           onClose={closeDialog}
           onSaved={onSaved}
         />

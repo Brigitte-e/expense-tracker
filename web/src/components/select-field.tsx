@@ -8,6 +8,8 @@ type SelectFieldProps = {
   label: string;
   options: readonly { value: string; label: string }[];
   hint?: string;
+  /** Shown while the field is empty, such as a default that can change. */
+  emptyValue?: string;
   disabled?: boolean;
 };
 
@@ -17,6 +19,7 @@ export function SelectField({
   label,
   options,
   hint,
+  emptyValue,
   disabled,
 }: SelectFieldProps) {
   const id = useId();
@@ -31,7 +34,7 @@ export function SelectField({
       <select
         id={id}
         name={field.name}
-        value={field.state.value}
+        value={field.state.value || (emptyValue ?? '')}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
         aria-invalid={error ? true : undefined}

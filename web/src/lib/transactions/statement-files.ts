@@ -1,18 +1,16 @@
 import * as z from 'zod';
 
-// Mirrors the API's checks, so mistakes show before anything is uploaded. The
-// API lets .xls through but can't parse it, so it isn't offered here.
-export const STATEMENT_EXTENSIONS = '.csv,.xlsx';
+// Mirrors the API's checks, so mistakes show before anything is uploaded.
+export const STATEMENT_EXTENSIONS = '.csv,.xlsx,.pdf';
 const MAX_BYTES = 10 * 1024 * 1024;
 
 function fileProblem({ name, size }: File): string | undefined {
-  if (!/\.(csv|xlsx)$/i.test(name)) return 'is not a CSV or XLSX file';
+  if (!/\.(csv|xlsx|pdf)$/i.test(name)) return 'is not a CSV, XLSX or PDF file';
   if (size === 0) return 'is empty';
   if (size > MAX_BYTES) return 'is larger than 10 MB';
 }
 
 export const uploadFormSchema = z.object({
-  accountId: z.string().min(1, 'Choose an account'),
   files: z
     .array(z.instanceof(File))
     .min(1, 'Choose at least one file')
@@ -27,4 +25,4 @@ export const uploadFormSchema = z.object({
     }),
 });
 
-export type UploadValues = { accountId: string; files: File[] };
+export type UploadValues = { files: File[] };

@@ -34,13 +34,13 @@ export class StatisticsService {
         userId,
         type: 'EXPENSE',
       })
-        .select('description', 'amount')
+        .select('description', 'categoryId', 'amount')
         .all(),
     ]);
 
     const totals = new Map<string, number>();
-    for (const { description, amount } of rows) {
-      const category = categoryOf(description);
+    for (const { description, categoryId, amount } of rows) {
+      const category = categoryOf(description, categoryId);
       totals.set(category, (totals.get(category) ?? 0) + Number(amount));
     }
 
