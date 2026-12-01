@@ -4,7 +4,6 @@ import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { ImportsService } from './imports.service';
-import { RevolutParser } from './parsers/revolut.parser';
 
 const userId = 'user-1';
 
@@ -43,14 +42,7 @@ describe('ImportsService', () => {
   const transactionsService = {
     createFromImport: jest.fn(),
   };
-  const categoriesService = {
-    categorizeAll: jest.fn((id: string, transactions: unknown[]) =>
-      transactions.map((transaction) => ({
-        ...(transaction as object),
-        category: 'GROCERIES',
-      })),
-    ),
-  };
+  const categoriesService = { addFromStatement: jest.fn() };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -139,26 +131,7 @@ describe('ImportsService', () => {
     expect(tx.Import.delete).not.toHaveBeenCalled();
   });
 
-  it('parses and categorizes a Revolut statement', async () => {
-    const result = await service.parseAndCategorize(
-      userId,
-      Buffer.from(csv),
-      new RevolutParser(),
-    );
-
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
-      description: 'LIDL BARCELONA',
-      amount: 45.32,
-      category: 'GROCERIES',
-    });
-    expect(categoriesService.categorizeAll).toHaveBeenCalledWith(
-      userId,
-      expect.any(Array),
-    );
-  });
-
-  it('saves categorized transactions for a matching account', async () => {
+  it("adds the statement's categories and saves its transactions", async () => {
     Account.first.mockResolvedValue({
       id: 'account-1',
       bank: 'REVOLUT',
@@ -194,6 +167,9 @@ describe('ImportsService', () => {
     expect(Import.create).toHaveBeenCalledWith(
       expect.objectContaining({ userId }),
     );
+    expect(categoriesService.addFromStatement).toHaveBeenCalledWith(userId, [
+      expect.objectContaining({ description: 'LIDL BARCELONA' }),
+    ]);
     expect(transactionsService.createFromImport).toHaveBeenCalledWith(
       expect.objectContaining({
         userId,

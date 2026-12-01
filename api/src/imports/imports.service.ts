@@ -7,15 +7,10 @@ import {
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
-import {
-  parserForBank,
-  resolveStatementParser,
-} from './parsers/resolve-parser';
-import { StatementParser } from './parsers/statement-parser.interface';
+import { parserForBank } from './parsers/resolve-parser';
 import { readSpreadsheet } from './parsers/spreadsheet';
 import { Bank } from './types/bank';
 import type { ImportStatus } from './types/import-status';
-import { CategorizedTransaction } from './types/categorized-transaction';
 
 export interface ImportResult {
   id: string;
@@ -84,16 +79,6 @@ export class ImportsService {
     });
   }
 
-  async parseAndCategorize(
-    userId: string,
-    file: Buffer,
-    parser?: StatementParser,
-  ): Promise<CategorizedTransaction[]> {
-    const resolved = parser ?? resolveStatementParser(file);
-    const transactions = await resolved.parse(file);
-    return this.categoriesService.categorizeAll(userId, transactions);
-  }
-
   async importStatement(input: {
     userId: string;
     file: Buffer;
@@ -131,11 +116,8 @@ export class ImportsService {
     });
 
     try {
-      const transactions = await this.parseAndCategorize(
-        input.userId,
-        input.file,
-        parser,
-      );
+      const transactions = await parser.parse(input.file);
+      await this.categoriesService.addFromStatement(input.userId, transactions);
       const result = await this.transactionsService.createFromImport({
         userId: input.userId,
         accountId: input.accountId,

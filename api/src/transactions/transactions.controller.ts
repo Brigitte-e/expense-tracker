@@ -1,29 +1,24 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
   Param,
   ParseUUIDPipe,
-  Patch,
   Query,
 } from '@nestjs/common';
-import { ApiBody, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { CATEGORIES } from '../categories/category-rules';
 import type {
   Transaction,
   TransactionFilters,
   TransactionPage,
-  UpdateTransactionDto,
 } from './interfaces/transaction.interface';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE,
   MAX_PAGE_SIZE,
   TRANSACTION_TYPES,
-  UpdateTransactionBody,
 } from './interfaces/transaction.interface';
 import { ParseTransactionFiltersPipe } from './parse-transaction-filters.pipe';
 import { TransactionPageDto } from './transaction.dto';
@@ -34,7 +29,7 @@ export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
 
   @Get()
-  @ApiQuery({ name: 'category', enum: CATEGORIES, required: false })
+  @ApiQuery({ name: 'category', type: String, required: false })
   @ApiQuery({ name: 'type', enum: TRANSACTION_TYPES, required: false })
   @ApiQuery({
     name: 'from',
@@ -88,16 +83,6 @@ export class TransactionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<Transaction> {
     return this.transactionsService.findOne(user.id, id);
-  }
-
-  @Patch(':id')
-  @ApiBody({ type: UpdateTransactionBody })
-  update(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateTransactionDto,
-  ): Promise<Transaction> {
-    return this.transactionsService.update(user.id, id, dto);
   }
 
   @Delete(':id')

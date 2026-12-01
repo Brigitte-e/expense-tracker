@@ -168,16 +168,16 @@
     "semantic_hash": "e229a73f26378c4ddae0fe98c108bcf9"
   },
   "src/categories/categories.service.spec.ts": {
-    "mtime": 1795689301.9525366,
-    "seen": 1795697662.58125,
-    "ast_hash": "be712e9693051c3880deb2258ed7b680",
-    "semantic_hash": "be712e9693051c3880deb2258ed7b680"
+    "mtime": 1796139767.491402,
+    "seen": 1796139824.590036,
+    "ast_hash": "d33570865d494b9c28f135ff841b677f",
+    "semantic_hash": ""
   },
   "src/categories/categories.service.ts": {
-    "mtime": 1795689301.952709,
-    "seen": 1795697662.5812511,
-    "ast_hash": "5b870e5ac184e6677c72013e446b9373",
-    "semantic_hash": "5b870e5ac184e6677c72013e446b9373"
+    "mtime": 1796139767.4665627,
+    "seen": 1796139824.590038,
+    "ast_hash": "300091c6e3116d4c64e1305ed05a38ab",
+    "semantic_hash": ""
   },
   "src/categories/category-rules.controller.spec.ts": {
     "mtime": 1795689301.9527948,
@@ -186,10 +186,10 @@
     "semantic_hash": "9e0dae46c0d745f7af1826487560a0b6"
   },
   "src/categories/category-rules.controller.ts": {
-    "mtime": 1795689301.9528787,
-    "seen": 1795697662.581252,
-    "ast_hash": "a6467a0de30c914477c9c5f005bc4f79",
-    "semantic_hash": "a6467a0de30c914477c9c5f005bc4f79"
+    "mtime": 1796139767.4659798,
+    "seen": 1796139824.59004,
+    "ast_hash": "8b2849c0e240223ceb5b5ff418f405ea",
+    "semantic_hash": ""
   },
   "src/categories/category-rules.spec.ts": {
     "mtime": 1795689301.952968,
@@ -198,10 +198,10 @@
     "semantic_hash": "ac740b4df8f8a1da07a756f890052a81"
   },
   "src/categories/category-rules.ts": {
-    "mtime": 1795689301.9530516,
-    "seen": 1795697662.581254,
-    "ast_hash": "5895007adb2df1a936c429daeb184a06",
-    "semantic_hash": "5895007adb2df1a936c429daeb184a06"
+    "mtime": 1796139767.4652913,
+    "seen": 1796139824.590042,
+    "ast_hash": "0d654cd64a9a90ce3363c126915da48b",
+    "semantic_hash": ""
   },
   "src/categories/parse-create-category-rule.pipe.spec.ts": {
     "mtime": 1795689301.9531372,
@@ -669,6 +669,12 @@
     "mtime": 1796138347.7049763,
     "seen": 1796138488.656628,
     "ast_hash": "6c6c1e62b861d7b0ca67435981560c0d",
+    "semantic_hash": ""
+  },
+  "src/categories/category-rule.dto.ts": {
+    "mtime": 1796139767.4656687,
+    "seen": 1796139824.590038,
+    "ast_hash": "8a48d7f06290fdce7c4a87c7d770f890",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

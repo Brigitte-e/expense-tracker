@@ -1,6 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { CATEGORIES, SEED_CATEGORY_RULES } from '../categories/category-rules';
+import {
+  DEFAULT_CATEGORIES,
+  SEED_CATEGORY_RULES,
+} from '../categories/category-rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_ACCOUNTS } from './user-defaults';
 import { UsersService } from './users.service';
@@ -74,7 +77,7 @@ describe('UsersService', () => {
   it('provisions default categories, rules, and accounts', async () => {
     Category.createAll.mockResolvedValue([]);
     Category.all.mockResolvedValue(
-      CATEGORIES.map((name, index) => ({
+      DEFAULT_CATEGORIES.map((name, index) => ({
         id: `cat-${index}`,
         name,
       })),
@@ -85,7 +88,7 @@ describe('UsersService', () => {
     await service.provisionDefaults('user-1');
 
     expect(Category.createAll).toHaveBeenCalledWith(
-      CATEGORIES.map((name) => ({ name, userId: 'user-1' })),
+      DEFAULT_CATEGORIES.map((name) => ({ name, userId: 'user-1' })),
     );
     expect(CategoryRule.createAll).toHaveBeenCalledWith(
       expect.arrayContaining([

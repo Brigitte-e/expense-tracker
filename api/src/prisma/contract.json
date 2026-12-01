@@ -242,21 +242,6 @@
                   "namespace": "public"
                 }
               },
-              "transactions": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "categoryId"
-                  ]
-                },
-                "to": {
-                  "model": "Transaction",
-                  "namespace": "public"
-                }
-              },
               "user": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -522,13 +507,6 @@
                   }
                 }
               },
-              "categoryId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -623,22 +601,6 @@
                   "namespace": "public"
                 }
               },
-              "category": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "categoryId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Category",
-                  "namespace": "public"
-                }
-              },
               "import": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -679,9 +641,6 @@
                 },
                 "amount": {
                   "column": "amount"
-                },
-                "categoryId": {
-                  "column": "categoryId"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -1245,11 +1204,6 @@
                     "scale": 4
                   }
                 },
-                "categoryId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
                   "dataType": "pg/timestamptz",
@@ -1333,25 +1287,6 @@
                 },
                 {
                   "index": {
-                    "name": "transactions_categoryId_idx_15c304f2"
-                  },
-                  "source": {
-                    "columns": [
-                      "categoryId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "transactions"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "categories"
-                  }
-                },
-                {
-                  "index": {
                     "name": "transactions_accountId_idx_cbfb3085"
                   },
                   "source": {
@@ -1405,14 +1340,6 @@
                   ],
                   "name": "transactions_accountId_idx_cbfb3085",
                   "prefix": "transactions_accountId_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "categoryId"
-                  ],
-                  "name": "transactions_categoryId_idx_15c304f2",
-                  "prefix": "transactions_categoryId_idx",
                   "unique": false
                 },
                 {
@@ -1528,7 +1455,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb"
+    "storageHash": "1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8"
   },
   "execution": {
     "executionHash": "a249c8928439baf9ecddd5a294ece24fb92cfef56d22df361e4003071e44eccc",

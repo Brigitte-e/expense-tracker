@@ -40,10 +40,10 @@ describe('parseTransactionFilters', () => {
     );
   });
 
-  it('rejects an unknown category', () => {
-    expect(() => parseTransactionFilters({ category: 'FOOD' })).toThrow(
-      BadRequestException,
-    );
+  it("accepts a category that isn't a default one", () => {
+    expect(parseTransactionFilters({ category: 'FOOD' })).toEqual({
+      category: 'FOOD',
+    });
   });
 
   it('rejects an unknown type', () => {

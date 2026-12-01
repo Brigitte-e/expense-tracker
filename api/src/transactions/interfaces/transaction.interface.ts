@@ -1,6 +1,3 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { CATEGORIES, type Category } from '../../categories/category-rules';
-
 export const TRANSACTION_TYPES = ['INCOME', 'EXPENSE'] as const;
 
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
@@ -20,24 +17,9 @@ export interface Transaction {
   amount: number;
   currency: string;
   type: TransactionType;
-  category: string;
   accountId: string;
   importId: string | null;
   createdAt: string;
-}
-
-export interface UpdateTransactionDto {
-  category?: string;
-}
-
-export class UpdateTransactionBody implements UpdateTransactionDto {
-  @ApiProperty({
-    type: String,
-    enum: CATEGORIES,
-    example: 'GROCERIES',
-    required: false,
-  })
-  category?: string;
 }
 
 export const DEFAULT_PAGE_SIZE = 20;
@@ -54,7 +36,7 @@ export interface TransactionPage {
 }
 
 export interface TransactionFilters {
-  category?: Category;
+  category?: string;
   type?: TransactionType;
   from?: string;
   to?: string;

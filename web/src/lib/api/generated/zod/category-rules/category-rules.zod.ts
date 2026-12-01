@@ -12,7 +12,7 @@ export const CategoryRulesControllerFindAllResponseItem = zod.object({
   "id": zod.uuid(),
   "pattern": zod.string(),
   "categoryId": zod.uuid(),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "category": zod.string(),
   "priority": zod.number()
 })
 export const CategoryRulesControllerFindAllResponse = zod.array(CategoryRulesControllerFindAllResponseItem)
@@ -29,7 +29,7 @@ export const CategoryRulesControllerCreateResponse = zod.object({
   "id": zod.uuid(),
   "pattern": zod.string(),
   "categoryId": zod.uuid(),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "category": zod.string(),
   "priority": zod.number()
 })
 
@@ -41,7 +41,7 @@ export const CategoryRulesControllerRemoveResponse = zod.object({
   "id": zod.uuid(),
   "pattern": zod.string(),
   "categoryId": zod.uuid(),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "category": zod.string(),
   "priority": zod.number()
 })
 

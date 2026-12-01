@@ -26,8 +26,7 @@ import type {
 
 import type {
   TransactionPageDto,
-  TransactionsControllerFindAllParams,
-  UpdateTransactionBody
+  TransactionsControllerFindAllParams
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
@@ -36,26 +35,6 @@ import type { ErrorType } from '../../../fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
-  const seen = new Set<string>();
-  const layers: [string, string | readonly string[]][][] = [];
-  for (const source of sources.reverse()) {
-    if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
-    const layer: [string, string | readonly string[]][] = [];
-    for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
-    }
-    for (const [name] of layer) seen.add(name.toLowerCase());
-    layers.push(layer);
-  }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
-};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -266,75 +245,7 @@ export function useTransactionsControllerFindOne<TData = Awaited<ReturnType<type
 
 
 
-export const getTransactionsControllerUpdateUrl = (id: string,) => {
-
-
-
-
-  return `/transactions/${id}`
-}
-
-export const transactionsControllerUpdate = async (id: string,
-    updateTransactionBody: UpdateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getTransactionsControllerUpdateUrl(id),
-  {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTransactionBody)
-  }
-);}
-
-
-
-
-
-export const getTransactionsControllerUpdateMutationKey = () => ['transactionsControllerUpdate'] as const;
-
-export const getTransactionsControllerUpdateMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerUpdate>>, TError,TransactionsControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerUpdate>>, TError,TransactionsControllerUpdateMutationVariables, TContext> => {
-
-const mutationKey = getTransactionsControllerUpdateMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsControllerUpdate>>, TransactionsControllerUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  transactionsControllerUpdate(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type TransactionsControllerUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsControllerUpdate>>>
-    export type TransactionsControllerUpdateMutationBody = UpdateTransactionBody
-    export type TransactionsControllerUpdateMutationError = ErrorType<unknown>
-    export type TransactionsControllerUpdateMutationVariables = {id: string;data: UpdateTransactionBody}
-
-    export const useTransactionsControllerUpdate = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerUpdate>>, TError,TransactionsControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof transactionsControllerUpdate>>,
-        TError,
-        TransactionsControllerUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getTransactionsControllerUpdateMutationOptions(options), queryClient);
-    }
-    export const getTransactionsControllerRemoveUrl = (id: string,) => {
+export const getTransactionsControllerRemoveUrl = (id: string,) => {
 
 
 

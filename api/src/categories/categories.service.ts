@@ -4,13 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CategorizedTransaction } from '../imports/types/categorized-transaction';
-import { NormalizedTransaction } from '../imports/types/normalized-transaction';
+import type { NormalizedTransaction } from '../imports/types/normalized-transaction';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  Category,
-  isCategory,
+  FALLBACK_CATEGORY,
+  findWinningRule,
+  IMPORTED_RULE_PRIORITY,
   matchCategory,
+  normalizeCategory,
+  type CategoryResponse,
   type CategoryRuleMatch,
   type CategoryRuleResponse,
   type CreateCategoryRuleDto,
@@ -31,23 +33,105 @@ type CategoryRuleRow = {
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async categorize(
-    userId: string,
-    transaction: NormalizedTransaction,
-  ): Promise<Category> {
-    const rules = await this.loadRules(userId);
-    return matchCategory(transaction.description, rules);
+  /** The user's categories with their rules, the fallback category last. */
+  async findAll(userId: string): Promise<CategoryResponse[]> {
+    const { Category, CategoryRule } = this.prisma.client.orm.public;
+    const [categories, rules] = await Promise.all([
+      Category.where({ userId }).all(),
+      CategoryRule.where({ userId }).all(),
+    ]);
+
+    return categories
+      .map(({ id, name }) => ({
+        id,
+        name,
+        rules: rules
+          .filter((rule) => rule.categoryId === id)
+          .map((rule) => ({
+            id: rule.id,
+            pattern: rule.pattern,
+            priority: rule.priority,
+          })),
+      }))
+      .sort(
+        (left, right) =>
+          Number(left.name === FALLBACK_CATEGORY) -
+            Number(right.name === FALLBACK_CATEGORY) ||
+          left.name.localeCompare(right.name),
+      );
   }
 
-  async categorizeAll(
-    userId: string,
-    transactions: NormalizedTransaction[],
-  ): Promise<CategorizedTransaction[]> {
+  /** Transactions store no category: their descriptions decide it. */
+  async loadMatcher(userId: string): Promise<(description: string) => string> {
     const rules = await this.loadRules(userId);
-    return transactions.map((transaction) => ({
-      ...transaction,
-      category: matchCategory(transaction.description, rules),
-    }));
+    return (description) => matchCategory(description, rules);
+  }
+
+  /**
+   * Adds the statement's categories the user doesn't have yet, and rules that
+   * lead its descriptions to them unless one of the user's rules already
+   * decides. A description the file puts in several categories gets no rule.
+   */
+  async addFromStatement(
+    userId: string,
+    transactions: readonly NormalizedTransaction[],
+  ): Promise<void> {
+    const names = new Set<string>();
+    const namesByPattern = new Map<string, Set<string>>();
+    for (const { description, category } of transactions) {
+      const name = normalizeCategory(category ?? '');
+      const pattern = description.trim().toUpperCase();
+      if (!name) continue;
+
+      names.add(name);
+      if (pattern) {
+        const seen = namesByPattern.get(pattern) ?? new Set<string>();
+        namesByPattern.set(pattern, seen.add(name));
+      }
+    }
+
+    if (names.size === 0) return;
+
+    await this.prisma.client.transaction(async (tx) => {
+      const { Category, CategoryRule } = tx.orm.public;
+      const categories = await Category.where({ userId }).all();
+      const ids = new Map(categories.map(({ id, name }) => [name, id]));
+      const missing = [...names].filter((name) => !ids.has(name));
+      if (missing.length > 0) {
+        await Category.createAll(missing.map((name) => ({ name, userId })));
+        for (const { id, name } of await Category.where({ userId }).all()) {
+          ids.set(name, id);
+        }
+      }
+
+      const namesById = new Map([...ids].map(([name, id]) => [id, name]));
+      const rules = (await CategoryRule.where({ userId }).all()).map(
+        ({ pattern, priority, categoryId }) => ({
+          pattern,
+          priority,
+          category: namesById.get(categoryId) ?? FALLBACK_CATEGORY,
+        }),
+      );
+      const patterns = new Set(rules.map(({ pattern }) => pattern));
+
+      const toCreate = [...namesByPattern].flatMap(([pattern, seen]) => {
+        const [name] = seen;
+        const categoryId = ids.get(name);
+        const winner = findWinningRule(pattern, rules);
+        const decided =
+          winner !== undefined &&
+          (winner.priority > IMPORTED_RULE_PRIORITY ||
+            winner.category === name);
+        if (seen.size > 1 || !categoryId || decided || patterns.has(pattern)) {
+          return [];
+        }
+
+        return [
+          { pattern, categoryId, priority: IMPORTED_RULE_PRIORITY, userId },
+        ];
+      });
+      if (toCreate.length > 0) await CategoryRule.createAll(toCreate);
+    });
   }
 
   async findAllRules(userId: string): Promise<CategoryRuleResponse[]> {
@@ -88,13 +172,7 @@ export class CategoriesService {
       userId,
     });
 
-    return {
-      id: row.id,
-      pattern: row.pattern,
-      categoryId: row.categoryId,
-      category: category.name,
-      priority: row.priority,
-    };
+    return this.toResponse({ ...row, category });
   }
 
   async removeRule(userId: string, id: string): Promise<CategoryRuleResponse> {
@@ -121,22 +199,10 @@ export class CategoriesService {
       .include('category')
       .all();
 
-    return rows
-      .flatMap((row) => {
-        const name = row.category.name;
-        if (!isCategory(name)) {
-          return [];
-        }
-
-        return [
-          {
-            pattern: row.pattern,
-            category: name,
-            priority: row.priority,
-          },
-        ];
-      })
-      .sort((left, right) => right.priority - left.priority);
+    return rows.map((row) => {
+      const { pattern, category, priority } = this.toResponse(row);
+      return { pattern, category, priority };
+    });
   }
 
   private async resolveCategory(userId: string, categoryId: string) {

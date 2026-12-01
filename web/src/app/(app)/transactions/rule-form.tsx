@@ -4,38 +4,35 @@ import { revalidateLogic, useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { SelectField } from '@/components/select-field';
 import { TextField } from '@/components/text-field';
-import {
-  getCategoryRulesControllerFindAllQueryKey,
-  useCategoryRulesControllerCreate,
-} from '@/lib/api/generated/endpoints/category-rules/category-rules';
-import type { CategoryRuleDto } from '@/lib/api/generated/model';
-import {
-  CATEGORY_OPTIONS,
-  ruleFormSchema,
-} from '@/lib/transactions/category-rules';
-
-const OPTIONS = [
-  { value: '', label: 'Choose a category' },
-  ...CATEGORY_OPTIONS,
-];
+import { useCategoryRulesControllerCreate } from '@/lib/api/generated/endpoints/category-rules/category-rules';
+import type { CategoryDto, CategoryRuleDto } from '@/lib/api/generated/model';
+import { toCategoryOptions } from '@/lib/transactions/categories';
+import { ruleFormSchema } from '@/lib/transactions/category-rules';
+import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 
 type RuleFormProps = {
+  categories: CategoryDto[];
   onSubmitted: () => void;
   onCreated: (rule: CategoryRuleDto) => void;
 };
 
-export function RuleForm({ onSubmitted, onCreated }: RuleFormProps) {
+export function RuleForm({
+  categories,
+  onSubmitted,
+  onCreated,
+}: RuleFormProps) {
   const queryClient = useQueryClient();
   const { mutate, isPending, error } = useCategoryRulesControllerCreate({
     mutation: {
       // Even on failure: the list may be missing the rule it clashes with.
-      onSettled: () => {
-        void queryClient.invalidateQueries({
-          queryKey: getCategoryRulesControllerFindAllQueryKey(),
-        });
-      },
+      onSettled: () => invalidateTransactionData(queryClient),
     },
   });
+
+  const options = [
+    { value: '', label: 'Choose a category' },
+    ...toCategoryOptions(categories),
+  ];
 
   const form = useForm({
     defaultValues: { pattern: '', category: '', priority: '0' },
@@ -83,7 +80,7 @@ export function RuleForm({ onSubmitted, onCreated }: RuleFormProps) {
         </form.Field>
         <form.Field name="category">
           {(field) => (
-            <SelectField field={field} label="Category" options={OPTIONS} />
+            <SelectField field={field} label="Category" options={options} />
           )}
         </form.Field>
         <form.Field name="priority">

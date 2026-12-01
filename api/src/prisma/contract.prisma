@@ -57,9 +57,8 @@ model Category {
   createdAt TimestamptzString @default(now())
 
   userId Uuid
-  user         User           @relation(fields: [userId], references: [id])
-  transactions Transaction[]
-  rules        CategoryRule[]
+  user  User           @relation(fields: [userId], references: [id])
+  rules CategoryRule[]
 
   @@unique([userId, name])
   @@map("categories")
@@ -106,12 +105,10 @@ model Transaction {
   createdAt       TimestamptzString @default(now())
 
   userId     Uuid
-  categoryId Uuid
   accountId  Uuid
   importId   Uuid?
 
   user     User     @relation(fields: [userId], references: [id])
-  category Category @relation(fields: [categoryId], references: [id])
   account  Account  @relation(fields: [accountId], references: [id])
   import   Import?  @relation(fields: [importId], references: [id])
 

@@ -116,7 +116,7 @@ The upload pipeline:
 1. Validate file size and statement format.
 2. Resolve and validate the bank parser.
 3. Parse bank-specific transactions.
-4. Apply category rules ordered by priority.
+4. Add the statement's missing categories and rules to the user's list.
 5. Deduplicate transactions by hash.
 6. Mark the import as `COMPLETED` or `FAILED`.
 
@@ -124,11 +124,11 @@ Bank parser implementations live in `src/imports/parsers/`. Keep raw parsing con
 
 ### Categories
 
-Categories are fixed application values:
+Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. Transactions store no category: clients render it from this list. The defaults are:
 
 `GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
 
-Category matching is performed from case-insensitive description substrings. Rules are sorted by descending priority. Seed rules are in `src/categories/category-rules.ts`.
+Category matching is performed from case-insensitive description substrings. The winning rule has the highest priority, then the longest pattern, then comes first alphabetically. Seed rules are in `src/categories/category-rules.ts`.
 
 ### Transactions and statistics
 

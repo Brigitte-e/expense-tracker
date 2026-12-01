@@ -32,7 +32,7 @@ export const TransactionsControllerFindAllQueryParams = zod.object({
   "to": zod.iso.date().optional(),
   "from": zod.iso.date().optional(),
   "type": zod.enum(['INCOME', 'EXPENSE']).optional(),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']).optional()
+  "category": zod.string().optional()
 })
 
 export const TransactionsControllerFindAllResponse = zod.object({
@@ -44,7 +44,6 @@ export const TransactionsControllerFindAllResponse = zod.object({
   "amount": zod.number(),
   "currency": zod.string(),
   "type": zod.enum(['INCOME', 'EXPENSE']),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
   "accountId": zod.uuid(),
   "importId": zod.uuid().nullable(),
   "createdAt": zod.iso.datetime({"offset":true})
@@ -59,16 +58,6 @@ export const TransactionsControllerFindOneParams = zod.object({
 })
 
 export const TransactionsControllerFindOneResponse = zod.unknown()
-
-export const TransactionsControllerUpdateParams = zod.object({
-  "id": zod.string()
-})
-
-export const TransactionsControllerUpdateBody = zod.object({
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']).optional()
-})
-
-export const TransactionsControllerUpdateResponse = zod.unknown()
 
 export const TransactionsControllerRemoveParams = zod.object({
   "id": zod.string()

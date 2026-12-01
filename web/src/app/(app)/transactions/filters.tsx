@@ -6,10 +6,11 @@ import { useEffect, useRef } from 'react';
 import { SelectField } from '@/components/select-field';
 import { TextField } from '@/components/text-field';
 import {
-  TransactionsControllerFindAllCategory as Category,
   TransactionsControllerFindAllType as Type,
   type AccountDto,
+  type CategoryDto,
 } from '@/lib/api/generated/model';
+import { toCategoryOptions } from '@/lib/transactions/categories';
 import {
   filterFormSchema,
   hasFilters,
@@ -18,10 +19,6 @@ import {
 } from '@/lib/transactions/filters';
 import { formatEnum } from '@/lib/transactions/format';
 
-const CATEGORY_OPTIONS = [
-  { value: '', label: 'All categories' },
-  ...Object.values(Category).map(toOption),
-];
 const TYPE_OPTIONS = [
   { value: '', label: 'Income and expenses' },
   ...Object.values(Type).map(toOption),
@@ -31,6 +28,7 @@ type FiltersProps = {
   /** The applied filters. The form edits a draft of them. */
   filters: FilterValues;
   accounts: AccountDto[];
+  categories: CategoryDto[];
   clearHref: string;
   onApply: (filters: FilterValues) => void;
 };
@@ -38,6 +36,7 @@ type FiltersProps = {
 export function Filters({
   filters,
   accounts,
+  categories,
   clearHref,
   onApply,
 }: FiltersProps) {
@@ -60,6 +59,15 @@ export function Filters({
       keepDefaultValues: true,
     });
   }, [applied, form]);
+
+  const categoryOptions = [
+    { value: '', label: 'All categories' },
+    ...toCategoryOptions(categories),
+  ];
+  // Still loading, or a link to a category that doesn't exist.
+  if (!categoryOptions.some(({ value }) => value === filters.category)) {
+    categoryOptions.push(toOption(filters.category));
+  }
 
   const accountOptions = [
     { value: '', label: 'All accounts' },
@@ -103,7 +111,7 @@ export function Filters({
             <SelectField
               field={field}
               label="Category"
-              options={CATEGORY_OPTIONS}
+              options={categoryOptions}
             />
           )}
         </form.Field>

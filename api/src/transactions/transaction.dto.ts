@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CATEGORIES } from '../categories/category-rules';
 import { TRANSACTION_TYPES } from './interfaces/transaction.interface';
 
 // OpenAPI-only response shapes, mirroring Transaction and TransactionPage, so
@@ -26,9 +25,6 @@ export class TransactionDto {
 
   @ApiProperty({ type: String, enum: TRANSACTION_TYPES })
   type: string;
-
-  @ApiProperty({ type: String, enum: CATEGORIES })
-  category: string;
 
   @ApiProperty({ type: String, format: 'uuid' })
   accountId: string;

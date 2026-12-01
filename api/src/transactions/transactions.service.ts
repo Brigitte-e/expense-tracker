@@ -1,17 +1,14 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
-import { CategorizedTransaction } from '../imports/types/categorized-transaction';
+import { CategoriesService } from '../categories/categories.service';
+import { normalizeCategory } from '../categories/category-rules';
+import type { NormalizedTransaction } from '../imports/types/normalized-transaction';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   Transaction,
   TransactionFilters,
   TransactionPage,
-  UpdateTransactionDto,
 } from './interfaces/transaction.interface';
 import { DEFAULT_PAGE_SIZE } from './interfaces/transaction.interface';
 import {
@@ -31,7 +28,6 @@ type TransactionRow = {
   accountId: string;
   importId: string | null;
   createdAt: string;
-  category: { name?: unknown };
 };
 
 type TransactionInsert = {
@@ -43,14 +39,16 @@ type TransactionInsert = {
   type: 'INCOME' | 'EXPENSE';
   transactionHash: string;
   userId: string;
-  categoryId: string;
   accountId: string;
   importId: string;
 };
 
 @Injectable()
 export class TransactionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly categoriesService: CategoriesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async findAll(
     userId: string,
@@ -58,19 +56,16 @@ export class TransactionsService {
   ): Promise<TransactionPage> {
     const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = filters;
 
-    const query = await this.filteredQuery(userId, filters);
-    if (!query) {
-      return { items: [], total: 0, page, pageSize };
+    const query = this.filteredQuery(userId, filters);
+    if (filters.category) {
+      return this.findInCategory(userId, filters.category, query, {
+        page,
+        pageSize,
+      });
     }
 
     const [rows, { total }] = await Promise.all([
-      query
-        .include('category')
-        // The id breaks ties, so rows can't repeat or go missing across pages.
-        .orderBy([
-          (transaction) => transaction.date.desc(),
-          (transaction) => transaction.id.desc(),
-        ])
+      newestFirst(query)
         .limit(pageSize)
         .offset((page - 1) * pageSize)
         .all(),
@@ -89,42 +84,13 @@ export class TransactionsService {
     const row = await this.prisma.client.orm.public.Transaction.where({
       id,
       userId,
-    })
-      .include('category')
-      .first();
+    }).first();
 
     if (!row) {
       throw new NotFoundException(`Transaction ${id} not found`);
     }
 
     return this.toResponse(row);
-  }
-
-  async update(
-    userId: string,
-    id: string,
-    dto: UpdateTransactionDto,
-  ): Promise<Transaction> {
-    await this.findOne(userId, id);
-
-    if (dto.category === undefined) {
-      return this.findOne(userId, id);
-    }
-
-    const category = await this.prisma.client.orm.public.Category.where({
-      name: dto.category,
-      userId,
-    }).first();
-
-    if (!category) {
-      throw new BadRequestException(`Unknown category: ${dto.category}`);
-    }
-
-    await this.prisma.client.orm.public.Transaction.where({ id }).update({
-      categoryId: category.id,
-    });
-
-    return this.findOne(userId, id);
   }
 
   async remove(userId: string, id: string): Promise<Transaction> {
@@ -137,18 +103,11 @@ export class TransactionsService {
     userId: string;
     accountId: string;
     importId: string;
-    transactions: CategorizedTransaction[];
+    transactions: NormalizedTransaction[];
   }): Promise<{ imported: number; skipped: number }> {
-    const categories = await this.prisma.client.orm.public.Category.where({
-      userId: input.userId,
-    }).all();
-    const categoryIds = new Map(
-      categories.map((category) => [category.name, category.id]),
-    );
-
     const unique = new Map<
       string,
-      CategorizedTransaction & { transactionHash: string }
+      NormalizedTransaction & { transactionHash: string }
     >();
 
     for (const transaction of input.transactions) {
@@ -179,28 +138,18 @@ export class TransactionsService {
 
     if (toInsert.length > 0) {
       await this.insertSkippingDuplicates(
-        toInsert.map((transaction) => {
-          const categoryId = categoryIds.get(transaction.category);
-          if (!categoryId) {
-            throw new BadRequestException(
-              `Unknown category: ${transaction.category}`,
-            );
-          }
-
-          return {
-            date: transaction.date.toISOString(),
-            description: transaction.description,
-            merchant: transaction.merchant ?? null,
-            amount: toNumericAmount(transaction.amount),
-            currency: transaction.currency,
-            type: transaction.type,
-            transactionHash: transaction.transactionHash,
-            categoryId,
-            userId: input.userId,
-            accountId: input.accountId,
-            importId: input.importId,
-          };
-        }),
+        toInsert.map((transaction) => ({
+          date: transaction.date.toISOString(),
+          description: transaction.description,
+          merchant: transaction.merchant ?? null,
+          amount: toNumericAmount(transaction.amount),
+          currency: transaction.currency,
+          type: transaction.type,
+          transactionHash: transaction.transactionHash,
+          userId: input.userId,
+          accountId: input.accountId,
+          importId: input.importId,
+        })),
       );
     }
 
@@ -210,23 +159,45 @@ export class TransactionsService {
     };
   }
 
-  private async filteredQuery(userId: string, filters: TransactionFilters) {
+  /** Rules decide the category, so the database can't filter by it. */
+  private async findInCategory(
+    userId: string,
+    category: string,
+    query: TransactionQuery,
+    { page, pageSize }: { page: number; pageSize: number },
+  ): Promise<TransactionPage> {
+    const [categoryOf, rows] = await Promise.all([
+      this.categoriesService.loadMatcher(userId),
+      newestFirst(query).select('id', 'description').all(),
+    ]);
+    const name = normalizeCategory(category);
+    const ids = rows
+      .filter(({ description }) => categoryOf(description) === name)
+      .map(({ id }) => id);
+
+    const start = (page - 1) * pageSize;
+    const pageIds = ids.slice(start, start + pageSize);
+    const items =
+      pageIds.length > 0
+        ? await newestFirst(
+            this.prisma.client.orm.public.Transaction.where({ userId }).where(
+              (transaction) => transaction.id.in(pageIds),
+            ),
+          ).all()
+        : [];
+
+    return {
+      items: items.map((row) => this.toResponse(row)),
+      total: ids.length,
+      page,
+      pageSize,
+    };
+  }
+
+  private filteredQuery(userId: string, filters: TransactionFilters) {
     let query = this.prisma.client.orm.public.Transaction.where({
       userId,
     });
-
-    if (filters.category) {
-      const category = await this.prisma.client.orm.public.Category.where({
-        name: filters.category,
-        userId,
-      }).first();
-
-      if (!category) {
-        return null;
-      }
-
-      query = query.where({ categoryId: category.id });
-    }
 
     if (filters.type) {
       query = query.where({ type: filters.type });
@@ -292,10 +263,6 @@ export class TransactionsService {
   }
 
   private toResponse(row: TransactionRow): Transaction {
-    if (typeof row.category.name !== 'string') {
-      throw new Error('Transaction is missing category name');
-    }
-
     return {
       id: row.id,
       date: row.date,
@@ -304,12 +271,21 @@ export class TransactionsService {
       amount: Number(row.amount),
       currency: row.currency,
       type: row.type,
-      category: row.category.name,
       accountId: row.accountId,
       importId: row.importId,
       createdAt: row.createdAt,
     };
   }
+}
+
+type TransactionQuery = ReturnType<TransactionsService['filteredQuery']>;
+
+// The id breaks ties, so rows can't repeat or go missing across pages.
+function newestFirst(query: TransactionQuery) {
+  return query.orderBy([
+    (transaction) => transaction.date.desc(),
+    (transaction) => transaction.id.desc(),
+  ]);
 }
 
 function toNumericAmount(amount: number): Numeric<19, 4> {

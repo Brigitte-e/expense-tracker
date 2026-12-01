@@ -5,7 +5,6 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { TransactionsControllerFindAllCategory } from './transactionsControllerFindAllCategory';
 import type { TransactionsControllerFindAllType } from './transactionsControllerFindAllType';
 
 export type TransactionsControllerFindAllParams = {
@@ -28,5 +27,5 @@ export type TransactionsControllerFindAllParams = {
   to?: string;
   from?: string;
   type?: TransactionsControllerFindAllType;
-  category?: TransactionsControllerFindAllCategory;
+  category?: string;
 };

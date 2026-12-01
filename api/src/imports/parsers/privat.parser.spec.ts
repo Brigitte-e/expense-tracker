@@ -20,6 +20,7 @@ describe('PrivatParser', () => {
       amount: 10,
       currency: 'UAH',
       type: 'INCOME',
+      category: 'Transfer from my card',
       date: new Date('2026-07-14T11:15:25'),
     });
     expect(transactions[1]).toMatchObject({

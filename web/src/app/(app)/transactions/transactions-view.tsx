@@ -4,6 +4,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAccountsControllerFindAll } from '@/lib/api/generated/endpoints/accounts/accounts';
+import { useCategoriesControllerFindAll } from '@/lib/api/generated/endpoints/categories/categories';
 import { useTransactionsControllerFindAll } from '@/lib/api/generated/endpoints/transactions/transactions';
 import {
   hasFilters,
@@ -22,6 +23,7 @@ export function TransactionsView() {
   const params = parseListParams(searchParams);
 
   const { data: accounts = [] } = useAccountsControllerFindAll();
+  const { data: categories } = useCategoriesControllerFindAll();
   const { data, error, isPlaceholderData, refetch, isFetching } =
     useTransactionsControllerFindAll(toApiParams(params), {
       // Keep showing the old page while the next one loads.
@@ -83,7 +85,11 @@ export function TransactionsView() {
         aria-busy={isPlaceholderData}
         className={`flex flex-col gap-4 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
       >
-        <TransactionTable transactions={data.items} accounts={accounts} />
+        <TransactionTable
+          transactions={data.items}
+          accounts={accounts}
+          categories={categories}
+        />
         <Pagination
           total={data.total}
           page={data.page}
@@ -102,6 +108,7 @@ export function TransactionsView() {
       <Filters
         filters={params.filters}
         accounts={accounts}
+        categories={categories ?? []}
         clearHref={clearHref}
         onApply={(filters) =>
           router.push(listHref({ ...params, filters, page: 1 }))

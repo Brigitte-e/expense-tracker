@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import {
-  CATEGORIES,
+  DEFAULT_CATEGORIES,
   SEED_CATEGORY_RULES,
 } from '../categories/category-rules';
 import { PrismaService } from '../prisma/prisma.service';
@@ -41,7 +41,7 @@ export class UsersService {
 
   async provisionDefaults(userId: string): Promise<void> {
     await this.prisma.client.orm.public.Category.createAll(
-      CATEGORIES.map((name) => ({ name, userId })),
+      DEFAULT_CATEGORIES.map((name) => ({ name, userId })),
     );
 
     const categories = await this.prisma.client.orm.public.Category.where({

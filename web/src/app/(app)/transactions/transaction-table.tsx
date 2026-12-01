@@ -1,4 +1,9 @@
-import type { AccountDto, TransactionDto } from '@/lib/api/generated/model';
+import type {
+  AccountDto,
+  CategoryDto,
+  TransactionDto,
+} from '@/lib/api/generated/model';
+import { createCategoryLookup } from '@/lib/transactions/categories';
 import {
   formatAmount,
   formatDate,
@@ -8,13 +13,18 @@ import {
 type TransactionTableProps = {
   transactions: TransactionDto[];
   accounts: AccountDto[];
+  /** Undefined until loaded. */
+  categories: CategoryDto[] | undefined;
 };
 
 export function TransactionTable({
   transactions,
   accounts,
+  categories,
 }: TransactionTableProps) {
   const accountNames = new Map(accounts.map(({ id, name }) => [id, name]));
+
+  const categoryOf = categories && createCategoryLookup(categories);
 
   return (
     // Category and account move under the description on small screens.
@@ -50,7 +60,9 @@ export function TransactionTable({
       </thead>
       <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {transactions.map((transaction) => {
-          const category = formatEnum(transaction.category);
+          const category = categoryOf
+            ? formatEnum(categoryOf(transaction))
+            : '—';
           const account = accountNames.get(transaction.accountId);
           return (
             <tr key={transaction.id} className="align-top">

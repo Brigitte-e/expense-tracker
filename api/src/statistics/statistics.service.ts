@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   CategoryStatistic,
@@ -8,7 +9,10 @@ import type {
 
 @Injectable()
 export class StatisticsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly categoriesService: CategoriesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async summary(userId: string): Promise<StatisticsSummary> {
     const [income, expenses] = await Promise.all([
@@ -24,27 +28,24 @@ export class StatisticsService {
   }
 
   async byCategory(userId: string): Promise<CategoryStatistic[]> {
-    const [grouped, categories] = await Promise.all([
+    const [categoryOf, rows] = await Promise.all([
+      this.categoriesService.loadMatcher(userId),
       this.prisma.client.orm.public.Transaction.where({
         userId,
         type: 'EXPENSE',
       })
-        .groupBy('categoryId')
-        .aggregate((aggregate) => ({
-          amount: aggregate.sum('amount'),
-        })),
-      this.prisma.client.orm.public.Category.where({ userId }).all(),
+        .select('description', 'amount')
+        .all(),
     ]);
 
-    const names = new Map(
-      categories.map((category) => [category.id, category.name]),
-    );
+    const totals = new Map<string, number>();
+    for (const { description, amount } of rows) {
+      const category = categoryOf(description);
+      totals.set(category, (totals.get(category) ?? 0) + Number(amount));
+    }
 
-    return grouped
-      .map((row) => ({
-        category: names.get(row.categoryId) ?? 'OTHER',
-        amount: money(row.amount ?? 0),
-      }))
+    return [...totals]
+      .map(([category, amount]) => ({ category, amount: money(amount) }))
       .filter((row) => row.amount > 0)
       .sort((left, right) => right.amount - left.amount);
   }

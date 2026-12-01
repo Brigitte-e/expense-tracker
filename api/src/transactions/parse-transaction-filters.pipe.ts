@@ -1,5 +1,4 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
-import { CATEGORIES, isCategory } from '../categories/category-rules';
 import type { TransactionFilters } from './interfaces/transaction.interface';
 import {
   isTransactionType,
@@ -29,11 +28,6 @@ export function parseTransactionFilters(
 
   const category = readString(query.category);
   if (category !== undefined) {
-    if (!isCategory(category)) {
-      throw new BadRequestException(
-        `category must be one of: ${CATEGORIES.join(', ')}`,
-      );
-    }
     filters.category = category;
   }
 

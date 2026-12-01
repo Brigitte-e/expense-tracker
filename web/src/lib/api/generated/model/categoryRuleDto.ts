@@ -5,12 +5,11 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { CategoryRuleDtoCategory } from './categoryRuleDtoCategory';
 
 export interface CategoryRuleDto {
   id: string;
   pattern: string;
   categoryId: string;
-  category: CategoryRuleDtoCategory;
+  category: string;
   priority: number;
 }

@@ -5,7 +5,6 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { TransactionDtoCategory } from './transactionDtoCategory';
 import type { TransactionDtoType } from './transactionDtoType';
 
 export interface TransactionDto {
@@ -17,7 +16,6 @@ export interface TransactionDto {
   amount: number;
   currency: string;
   type: TransactionDtoType;
-  category: TransactionDtoCategory;
   accountId: string;
   /** @nullable */
   importId: string | null;

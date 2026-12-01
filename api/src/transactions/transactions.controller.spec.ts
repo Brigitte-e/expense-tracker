@@ -12,7 +12,6 @@ const transaction = {
   amount: 9.99,
   currency: 'EUR',
   type: 'EXPENSE' as const,
-  category: 'SUBSCRIPTIONS',
   accountId: '22222222-2222-4222-8222-222222222222',
   importId: null,
   createdAt: '2026-08-20T10:00:00.000Z',
@@ -23,7 +22,6 @@ describe('TransactionsController', () => {
   const transactionsService = {
     findAll: jest.fn(),
     findOne: jest.fn(),
-    update: jest.fn(),
     remove: jest.fn(),
   };
 
@@ -72,22 +70,6 @@ describe('TransactionsController', () => {
     expect(transactionsService.findOne).toHaveBeenCalledWith(
       user.id,
       transaction.id,
-    );
-  });
-
-  it('patches the category', async () => {
-    const updated = { ...transaction, category: 'SUBSCRIPTIONS' };
-    transactionsService.update.mockResolvedValue(updated);
-
-    await expect(
-      controller.update(user, transaction.id, { category: 'SUBSCRIPTIONS' }),
-    ).resolves.toEqual(updated);
-    expect(transactionsService.update).toHaveBeenCalledWith(
-      user.id,
-      transaction.id,
-      {
-        category: 'SUBSCRIPTIONS',
-      },
     );
   });
 
