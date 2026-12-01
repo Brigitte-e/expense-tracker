@@ -14,6 +14,7 @@ import {
 import { StatementParser } from './parsers/statement-parser.interface';
 import { readSpreadsheet } from './parsers/spreadsheet';
 import { Bank } from './types/bank';
+import type { ImportStatus } from './types/import-status';
 import { CategorizedTransaction } from './types/categorized-transaction';
 
 export interface ImportResult {
@@ -26,6 +27,17 @@ export interface ImportResult {
   total: number;
 }
 
+export interface ImportResponse {
+  id: string;
+  fileName: string;
+  bank: Bank;
+  status: ImportStatus;
+  transactionCount: number;
+  createdAt: string;
+}
+
+type ImportRow = Omit<ImportResponse, 'transactionCount'>;
+
 @Injectable()
 export class ImportsService {
   constructor(
@@ -33,6 +45,44 @@ export class ImportsService {
     private readonly prisma: PrismaService,
     private readonly transactionsService: TransactionsService,
   ) {}
+
+  /** The user's imports, newest first. */
+  async findAll(userId: string): Promise<ImportResponse[]> {
+    const { Import, Transaction } = this.prisma.client.orm.public;
+    const [rows, counts] = await Promise.all([
+      Import.where({ userId })
+        .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()])
+        .all(),
+      Transaction.where({ userId })
+        .groupBy('importId')
+        .aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
+    const totals = new Map(
+      counts.map(({ importId, total }) => [importId, Number(total)]),
+    );
+
+    return rows.map((row) => toResponse(row, totals.get(row.id) ?? 0));
+  }
+
+  /** Deletes an import together with the transactions it added. */
+  async remove(userId: string, id: string): Promise<ImportResponse> {
+    return this.prisma.client.transaction(async (tx) => {
+      const { Import, Transaction } = tx.orm.public;
+      const row = await Import.where({ id, userId }).first();
+
+      if (!row) {
+        throw new NotFoundException(`Import ${id} not found`);
+      }
+
+      const transactionCount = await Transaction.where({
+        importId: id,
+        userId,
+      }).deleteAndCount();
+      await Import.where({ id, userId }).delete();
+
+      return toResponse(row, transactionCount);
+    });
+  }
 
   async parseAndCategorize(
     userId: string,
@@ -120,4 +170,15 @@ export class ImportsService {
       );
     }
   }
+}
+
+function toResponse(row: ImportRow, transactionCount: number): ImportResponse {
+  return {
+    id: row.id,
+    fileName: row.fileName,
+    bank: row.bank,
+    status: row.status,
+    transactionCount,
+    createdAt: row.createdAt,
+  };
 }

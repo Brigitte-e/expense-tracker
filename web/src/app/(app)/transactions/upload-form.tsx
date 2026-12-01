@@ -7,13 +7,8 @@ import { SelectField } from '@/components/select-field';
 import { ApiError } from '@/lib/api/fetcher';
 import { useAccountsControllerFindAll } from '@/lib/api/generated/endpoints/accounts/accounts';
 import { useImportsControllerImportStatement } from '@/lib/api/generated/endpoints/imports/imports';
-import {
-  getStatisticsControllerByCategoryQueryKey,
-  getStatisticsControllerMonthlyQueryKey,
-  getStatisticsControllerSummaryQueryKey,
-} from '@/lib/api/generated/endpoints/statistics/statistics';
-import { getTransactionsControllerFindAllQueryKey } from '@/lib/api/generated/endpoints/transactions/transactions';
 import type { AccountDto } from '@/lib/api/generated/model';
+import { invalidateTransactionData } from '@/lib/transactions/invalidate';
 import {
   STATEMENT_EXTENSIONS,
   uploadFormSchema,
@@ -58,14 +53,7 @@ export function UploadForm({ onUploadingChange, onClose }: UploadFormProps) {
       // Keep only what can be tried again.
       formApi.setFieldValue('files', failed, { dontValidate: true });
 
-      for (const queryKey of [
-        getTransactionsControllerFindAllQueryKey(),
-        getStatisticsControllerSummaryQueryKey(),
-        getStatisticsControllerByCategoryQueryKey(),
-        getStatisticsControllerMonthlyQueryKey(),
-      ]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      invalidateTransactionData(queryClient);
     },
   });
 

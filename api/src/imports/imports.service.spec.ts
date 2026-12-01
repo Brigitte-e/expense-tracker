@@ -14,8 +14,16 @@ function mockModel() {
     first: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    all: jest.fn(),
+    orderBy: jest.fn(),
+    groupBy: jest.fn(),
+    aggregate: jest.fn(),
+    delete: jest.fn(),
+    deleteAndCount: jest.fn(),
   };
   model.where.mockReturnValue(model);
+  model.orderBy.mockReturnValue(model);
+  model.groupBy.mockReturnValue(model);
   return model;
 }
 
@@ -27,6 +35,11 @@ describe('ImportsService', () => {
   let service: ImportsService;
   const Account = mockModel();
   const Import = mockModel();
+  const Transaction = mockModel();
+  const client = {
+    orm: { public: { Account, Import, Transaction } },
+    transaction: jest.fn(),
+  };
   const transactionsService = {
     createFromImport: jest.fn(),
   };
@@ -52,13 +65,78 @@ describe('ImportsService', () => {
         {
           provide: PrismaService,
           useValue: {
-            client: { orm: { public: { Account, Import } } },
+            client,
           },
         },
       ],
     }).compile();
 
     service = module.get(ImportsService);
+  });
+
+  const row = {
+    id: 'import-1',
+    fileName: 'statement.csv',
+    bank: 'REVOLUT',
+    status: 'COMPLETED',
+    createdAt: '2026-11-30T10:00:00.000Z',
+  };
+
+  it('lists the user imports with their transaction counts', async () => {
+    const failed = { ...row, id: 'import-2', status: 'FAILED' };
+    Import.all.mockResolvedValue([row, failed]);
+    Transaction.aggregate.mockResolvedValue([
+      { importId: 'import-1', total: 3n },
+      { importId: null, total: 1n },
+    ]);
+
+    await expect(service.findAll(userId)).resolves.toEqual([
+      { ...row, transactionCount: 3 },
+      { ...failed, transactionCount: 0 },
+    ]);
+    expect(Import.where).toHaveBeenCalledWith({ userId });
+    expect(Transaction.where).toHaveBeenCalledWith({ userId });
+  });
+
+  it('removes an import and its transactions in one transaction', async () => {
+    const tx = { Import: mockModel(), Transaction: mockModel() };
+    client.transaction.mockImplementation(
+      (run: (context: unknown) => unknown) => run({ orm: { public: tx } }),
+    );
+    tx.Import.first.mockResolvedValue(row);
+    tx.Transaction.deleteAndCount.mockResolvedValue(3);
+
+    await expect(service.remove(userId, 'import-1')).resolves.toEqual({
+      ...row,
+      transactionCount: 3,
+    });
+    expect(tx.Transaction.where).toHaveBeenCalledWith({
+      importId: 'import-1',
+      userId,
+    });
+    expect(tx.Import.where).toHaveBeenLastCalledWith({
+      id: 'import-1',
+      userId,
+    });
+    expect(tx.Import.delete).toHaveBeenCalled();
+    // The foreign key requires the transactions to go first.
+    expect(
+      tx.Transaction.deleteAndCount.mock.invocationCallOrder[0],
+    ).toBeLessThan(tx.Import.delete.mock.invocationCallOrder[0]);
+  });
+
+  it("does not delete anything when the import is not the user's", async () => {
+    const tx = { Import: mockModel(), Transaction: mockModel() };
+    client.transaction.mockImplementation(
+      (run: (context: unknown) => unknown) => run({ orm: { public: tx } }),
+    );
+    tx.Import.first.mockResolvedValue(null);
+
+    await expect(service.remove(userId, 'import-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(tx.Transaction.deleteAndCount).not.toHaveBeenCalled();
+    expect(tx.Import.delete).not.toHaveBeenCalled();
   });
 
   it('parses and categorizes a Revolut statement', async () => {

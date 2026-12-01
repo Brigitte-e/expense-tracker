@@ -35,3 +35,15 @@ function formatCurrency(amount: number, currency: string): string {
 export function formatEnum(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
 }
+
+const localDateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+
+/** For moments in the user's own time, such as uploads. */
+export function formatLocalDate(date: string): string {
+  return localDateFormat.format(new Date(date));
+}
+
+/** (1, 'document') → '1 document', (2, 'document') → '2 documents' */
+export function formatCount(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}

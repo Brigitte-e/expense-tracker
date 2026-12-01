@@ -1,9 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
+  Param,
   ParseFilePipe,
   ParseUUIDPipe,
   Post,
@@ -15,12 +18,17 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiProperty,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { ImportResultDto } from './import.dto';
-import { ImportsService, type ImportResult } from './imports.service';
+import { ImportDto, ImportResultDto } from './import.dto';
+import {
+  ImportsService,
+  type ImportResponse,
+  type ImportResult,
+} from './imports.service';
 import { ParseBankPipe } from './parse-bank.pipe';
 import {
   MAX_STATEMENT_BYTES,
@@ -49,6 +57,21 @@ type StatementUpload = {
 @Controller('imports')
 export class ImportsController {
   constructor(private readonly importsService: ImportsService) {}
+
+  @Get()
+  @ApiOkResponse({ type: [ImportDto] })
+  findAll(@CurrentUser() user: AuthUser): Promise<ImportResponse[]> {
+    return this.importsService.findAll(user.id);
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ type: ImportDto })
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImportResponse> {
+    return this.importsService.remove(user.id, id);
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)

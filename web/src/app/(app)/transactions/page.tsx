@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { TransactionsView } from './transactions-view';
+import { TransactionsTabs } from './transactions-tabs';
 import { UploadDialog } from './upload-dialog';
 
 export const metadata: Metadata = { title: 'Transactions' };
@@ -14,10 +14,8 @@ export default function TransactionsPage() {
           <UploadDialog />
         </Suspense>
       </header>
-      <Suspense
-        fallback={<p className="text-zinc-500">Loading transactions…</p>}
-      >
-        <TransactionsView />
+      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+        <TransactionsTabs />
       </Suspense>
     </div>
   );

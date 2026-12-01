@@ -8,6 +8,16 @@
 import * as zod from 'zod';
 
 
+export const ImportsControllerFindAllResponseItem = zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "bank": zod.enum(['REVOLUT', 'MONOBANK', 'PRIVAT']),
+  "status": zod.enum(['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED']),
+  "transactionCount": zod.int().describe('Transactions that came from this import'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const ImportsControllerFindAllResponse = zod.array(ImportsControllerFindAllResponseItem)
+
 export const ImportsControllerImportStatementBody = zod.object({
   "file": zod.instanceof(Blob),
   "bank": zod.enum(['REVOLUT', 'MONOBANK', 'PRIVAT']),
@@ -22,5 +32,18 @@ export const ImportsControllerImportStatementResponse = zod.object({
   "imported": zod.int().describe('New transactions added'),
   "skipped": zod.int().describe('Transactions skipped as duplicates'),
   "total": zod.int()
+})
+
+export const ImportsControllerRemoveParams = zod.object({
+  "id": zod.string()
+})
+
+export const ImportsControllerRemoveResponse = zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "bank": zod.enum(['REVOLUT', 'MONOBANK', 'PRIVAT']),
+  "status": zod.enum(['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED']),
+  "transactionCount": zod.int().describe('Transactions that came from this import'),
+  "createdAt": zod.iso.datetime({"offset":true})
 })
 
