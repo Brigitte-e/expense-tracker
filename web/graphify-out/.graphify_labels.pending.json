@@ -4,12 +4,12 @@
   "2": "imports.ts",
   "3": "transactions.ts",
   "4": "next",
-  "5": "category-rules.ts",
+  "5": "category-rules/category-rules.ts",
   "6": "auth.ts",
   "7": "statistics.ts",
   "8": "model/index.ts",
   "9": "compilerOptions",
-  "10": "next",
+  "10": "apiFetch",
   "11": "@tanstack/react-query",
   "12": "CLAUDE.md",
   "13": "allowBuilds",
@@ -17,6 +17,5 @@
   "15": "README.md",
   "16": "auth/layout.tsx",
   "17": "filters.tsx",
-  "18": "upload-form.tsx",
-  "19": "format.ts"
+  "18": "upload-form.tsx"
 }

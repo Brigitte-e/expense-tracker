@@ -9,10 +9,11 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBody } from '@nestjs/swagger';
+import { ApiBody, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { CategoriesService } from './categories.service';
+import { CategoryRuleDto } from './category-rule.dto';
 import type {
   CategoryRuleResponse,
   CreateCategoryRuleDto,
@@ -25,6 +26,7 @@ export class CategoryRulesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
+  @ApiOkResponse({ type: [CategoryRuleDto] })
   findAll(@CurrentUser() user: AuthUser): Promise<CategoryRuleResponse[]> {
     return this.categoriesService.findAllRules(user.id);
   }
@@ -32,6 +34,7 @@ export class CategoryRulesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiBody({ type: CreateCategoryRuleBody })
+  @ApiCreatedResponse({ type: CategoryRuleDto })
   create(
     @CurrentUser() user: AuthUser,
     @Body(ParseCreateCategoryRulePipe) dto: CreateCategoryRuleDto,
@@ -40,6 +43,7 @@ export class CategoryRulesController {
   }
 
   @Delete(':id')
+  @ApiOkResponse({ type: CategoryRuleDto })
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

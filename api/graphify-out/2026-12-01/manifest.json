@@ -222,15 +222,15 @@
     "semantic_hash": "c94780b184e8a9ca5822058fbb903c83"
   },
   "src/imports/imports.controller.spec.ts": {
-    "mtime": 1795689301.9534528,
-    "seen": 1795697662.581258,
-    "ast_hash": "01967100e7d0879c9a0219f106dd6b56",
-    "semantic_hash": "01967100e7d0879c9a0219f106dd6b56"
+    "mtime": 1796138347.7079806,
+    "seen": 1796138488.656611,
+    "ast_hash": "0b30da66b4dc75e115c036531c745bb5",
+    "semantic_hash": ""
   },
   "src/imports/imports.controller.ts": {
-    "mtime": 1796137459.6274176,
-    "seen": 1796137503.281635,
-    "ast_hash": "c3916986e9095889737f4648f505f542",
+    "mtime": 1796138347.7063622,
+    "seen": 1796138488.6566122,
+    "ast_hash": "b006c2761e0b99cd5ef3b46df3c14a51",
     "semantic_hash": ""
   },
   "src/imports/imports.module.ts": {
@@ -240,16 +240,16 @@
     "semantic_hash": "73ea994979eddbc27bb7f091428fbf20"
   },
   "src/imports/imports.service.spec.ts": {
-    "mtime": 1795689301.9538069,
-    "seen": 1795697662.58126,
-    "ast_hash": "cecc055765d322d8ce1d3a59b675beca",
-    "semantic_hash": "cecc055765d322d8ce1d3a59b675beca"
+    "mtime": 1796138348.3420238,
+    "seen": 1796138488.656613,
+    "ast_hash": "bf52b0514c14cfa22c91c4e9d4907a4d",
+    "semantic_hash": ""
   },
   "src/imports/imports.service.ts": {
-    "mtime": 1795689301.953894,
-    "seen": 1795697662.5812612,
-    "ast_hash": "807a81f45ba0ece09b5a4f403c535029",
-    "semantic_hash": "807a81f45ba0ece09b5a4f403c535029"
+    "mtime": 1796138347.7071269,
+    "seen": 1796138488.6566138,
+    "ast_hash": "3f7848cf7c2543b31525443e7f455270",
+    "semantic_hash": ""
   },
   "src/imports/parse-bank.pipe.ts": {
     "mtime": 1795689301.9539778,
@@ -660,9 +660,15 @@
     "semantic_hash": ""
   },
   "src/imports/import.dto.ts": {
-    "mtime": 1796137459.5756538,
-    "seen": 1796137503.2816331,
-    "ast_hash": "f010ad9969f5203a226ca54ee6270c62",
+    "mtime": 1796138347.704583,
+    "seen": 1796138488.65661,
+    "ast_hash": "2773cac12ce389dc0051c18336b5e22f",
+    "semantic_hash": ""
+  },
+  "src/imports/types/import-status.ts": {
+    "mtime": 1796138347.7049763,
+    "seen": 1796138488.656628,
+    "ast_hash": "6c6c1e62b861d7b0ca67435981560c0d",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

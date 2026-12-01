@@ -8,7 +8,14 @@
 import * as zod from 'zod';
 
 
-export const CategoryRulesControllerFindAllResponse = zod.unknown()
+export const CategoryRulesControllerFindAllResponseItem = zod.object({
+  "id": zod.uuid(),
+  "pattern": zod.string(),
+  "categoryId": zod.uuid(),
+  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "priority": zod.number()
+})
+export const CategoryRulesControllerFindAllResponse = zod.array(CategoryRulesControllerFindAllResponseItem)
 
 export const categoryRulesControllerCreateBodyPriorityDefault = 0;
 
@@ -18,11 +25,23 @@ export const CategoryRulesControllerCreateBody = zod.object({
   "priority": zod.number().default(categoryRulesControllerCreateBodyPriorityDefault)
 })
 
-export const CategoryRulesControllerCreateResponse = zod.void()
+export const CategoryRulesControllerCreateResponse = zod.object({
+  "id": zod.uuid(),
+  "pattern": zod.string(),
+  "categoryId": zod.uuid(),
+  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "priority": zod.number()
+})
 
 export const CategoryRulesControllerRemoveParams = zod.object({
   "id": zod.string()
 })
 
-export const CategoryRulesControllerRemoveResponse = zod.unknown()
+export const CategoryRulesControllerRemoveResponse = zod.object({
+  "id": zod.uuid(),
+  "pattern": zod.string(),
+  "categoryId": zod.uuid(),
+  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "priority": zod.number()
+})
 
