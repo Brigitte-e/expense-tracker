@@ -67,7 +67,7 @@ PostgreSQL
 - `auth` — registration, login, current-user lookup, JWT guard, bearer parsing.
 - `users` — user persistence and public user projections.
 - `accounts` — account listing and account ownership checks.
-- `transactions` — filtering, retrieval, updates, deletion, import bulk creation, and deduplication.
+- `transactions` — filtering, retrieval, manual creation, updates, deletion, import bulk creation, and deduplication.
 - `imports` — multipart statement uploads, bank-specific parsing, import lifecycle, and categorization.
 - `categories` — category and category-rule management plus description-based classification.
 - `statistics` — summary, category breakdown, and monthly expense statistics.
@@ -100,6 +100,7 @@ Important transaction rules:
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and is used for import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
 - Import records track `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED` status.
 - `Account` and `Import` ownership must match the authenticated user.
 
@@ -116,7 +117,7 @@ The upload pipeline:
 1. Validate file size and statement format.
 2. Resolve and validate the bank parser.
 3. Parse bank-specific transactions.
-4. Apply category rules ordered by priority.
+4. Add the statement's missing categories and rules to the user's list.
 5. Deduplicate transactions by hash.
 6. Mark the import as `COMPLETED` or `FAILED`.
 
@@ -124,11 +125,11 @@ Bank parser implementations live in `src/imports/parsers/`. Keep raw parsing con
 
 ### Categories
 
-Categories are fixed application values:
+Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. Transactions store no category: clients render it from this list. The defaults are:
 
 `GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
 
-Category matching is performed from case-insensitive description substrings. Rules are sorted by descending priority. Seed rules are in `src/categories/category-rules.ts`.
+Category matching is performed from case-insensitive description substrings. The winning rule has the highest priority, then the longest pattern, then comes first alphabetically. Seed rules are in `src/categories/category-rules.ts`.
 
 ### Transactions and statistics
 

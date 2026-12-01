@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export const CATEGORIES = [
+/** Every user starts with these; imports add the others their files use. */
+export const DEFAULT_CATEGORIES = [
   'GROCERIES',
   'RESTAURANTS',
   'TRANSPORT',
@@ -14,18 +15,15 @@ export const CATEGORIES = [
   'OTHER',
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
+/** Where a transaction goes when no rule matches it. */
+export const FALLBACK_CATEGORY = 'OTHER';
 
-export function isCategory(value: unknown): value is Category {
-  return (
-    typeof value === 'string' &&
-    (CATEGORIES as readonly string[]).includes(value)
-  );
-}
+/** Below the default 0, so the user's own rules win over imported ones. */
+export const IMPORTED_RULE_PRIORITY = -1;
 
 export interface CategoryRuleMatch {
   pattern: string;
-  category: Category;
+  category: string;
   priority: number;
 }
 
@@ -71,20 +69,50 @@ export interface CategoryRuleResponse {
   priority: number;
 }
 
+export interface CategoryResponse {
+  id: string;
+  name: string;
+  rules: { id: string; pattern: string; priority: number }[];
+}
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
+
+/** Category names are stored trimmed and in upper case. */
+export function normalizeCategory(name: string): string {
+  return name.trim().toUpperCase();
+}
+
+export function matchesPattern(description: string, pattern: string): boolean {
+  return description.toUpperCase().includes(pattern.toUpperCase());
+}
+
+/**
+ * The rule that decides a description's category: the highest priority, then
+ * the longest pattern, then alphabetical order. The web app picks rules the
+ * same way (web/src/lib/transactions/categories.ts); keep the two in step.
+ */
+export function findWinningRule<Rule extends CategoryRuleMatch>(
+  description: string,
+  rules: readonly Rule[],
+): Rule | undefined {
+  return rules
+    .filter(({ pattern }) => matchesPattern(description, pattern))
+    .sort(
+      (left, right) =>
+        right.priority - left.priority ||
+        right.pattern.length - left.pattern.length ||
+        (left.pattern < right.pattern ? -1 : 1),
+    )[0];
+}
+
 export function matchCategory(
   description: string,
   rules: readonly CategoryRuleMatch[],
-): Category {
-  const text = description.toUpperCase();
-  const sorted = [...rules].sort(
-    (left, right) => right.priority - left.priority,
-  );
-
-  for (const rule of sorted) {
-    if (text.includes(rule.pattern.toUpperCase())) {
-      return rule.category;
-    }
-  }
-
-  return 'OTHER';
+): string {
+  return findWinningRule(description, rules)?.category ?? FALLBACK_CATEGORY;
 }

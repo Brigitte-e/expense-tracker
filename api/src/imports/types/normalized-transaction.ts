@@ -7,4 +7,6 @@ export interface NormalizedTransaction {
   amount: number;
   currency: string;
   type: TransactionType;
+  /** The bank's own category, when the statement has one. Never stored. */
+  category?: string;
 }

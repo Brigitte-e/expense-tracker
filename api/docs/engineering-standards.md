@@ -58,6 +58,9 @@ PostgreSQL
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and is used for import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
+- Importing a statement row matches it to a manual account transaction with the same day, amount, currency and type, instead of adding it. The manual transaction takes the row's `transactionHash` and keeps it when edited.
+- `POST /transactions` takes a currency and adds to the user's manual account, which is created on first use and has no bank or currency of its own.
 - Imports use `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED` status.
 - Account and import ownership must match the authenticated user.
 - Preserve database constraints and ownership checks even when a feature test currently mocks persistence.
@@ -75,7 +78,7 @@ Keep the pipeline stages separate:
 1. Validate file size and statement format.
 2. Resolve and validate the bank parser.
 3. Parse bank-specific transactions.
-4. Apply category rules in descending priority.
+4. Add the statement's missing categories and rules to the user's list.
 5. Deduplicate transactions by hash.
 6. Mark the import `COMPLETED` or `FAILED`.
 
@@ -83,11 +86,11 @@ Bank parsers belong under `src/imports/parsers/`. Do not mix raw parsing, catego
 
 ## Categories and classification
 
-Categories are fixed application values:
+Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. A transaction stores a `categoryId` only when the user chooses one; otherwise the rules decide, and clients render it from this list. The defaults are:
 
 `GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
 
-Keep category names aligned with the contract and seed data. Match rules case-insensitively against description substrings and sort rules by descending priority. Seed rules live in `src/categories/category-rules.ts`.
+Keep category names aligned with the contract and seed data. Match rules case-insensitively against description substrings and sort rules by descending priority, then longest pattern, then alphabetically. Seed rules live in `src/categories/category-rules.ts`.
 
 ## Transactions and filtering
 

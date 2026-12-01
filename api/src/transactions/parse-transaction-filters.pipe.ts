@@ -1,14 +1,13 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
-import { CATEGORIES, isCategory } from '../categories/category-rules';
 import type { TransactionFilters } from './interfaces/transaction.interface';
 import {
   isTransactionType,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
   TRANSACTION_TYPES,
 } from './interfaces/transaction.interface';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class ParseTransactionFiltersPipe implements PipeTransform<
@@ -27,11 +26,6 @@ export function parseTransactionFilters(
 
   const category = readString(query.category);
   if (category !== undefined) {
-    if (!isCategory(category)) {
-      throw new BadRequestException(
-        `category must be one of: ${CATEGORIES.join(', ')}`,
-      );
-    }
     filters.category = category;
   }
 
@@ -59,14 +53,6 @@ export function parseTransactionFilters(
     throw new BadRequestException('from must be on or before to');
   }
 
-  const accountId = readString(query.accountId);
-  if (accountId !== undefined) {
-    if (!UUID.test(accountId)) {
-      throw new BadRequestException('accountId must be a UUID');
-    }
-    filters.accountId = accountId;
-  }
-
   const minAmount = readNumber(query.minAmount, 'minAmount');
   if (minAmount !== undefined) {
     filters.minAmount = minAmount;
@@ -89,7 +75,25 @@ export function parseTransactionFilters(
 
   const search = readString(query.search);
   if (search !== undefined) {
+    // Postgres text can't hold NUL, so the query would fail.
+    if (search.includes('\0')) {
+      throw new BadRequestException('search contains an invalid character');
+    }
     filters.search = search;
+  }
+
+  const page = readPositiveInteger(query.page, 'page', MAX_PAGE);
+  if (page !== undefined) {
+    filters.page = page;
+  }
+
+  const pageSize = readPositiveInteger(
+    query.pageSize,
+    'pageSize',
+    MAX_PAGE_SIZE,
+  );
+  if (pageSize !== undefined) {
+    filters.pageSize = pageSize;
   }
 
   return filters;
@@ -132,7 +136,27 @@ function readNumber(value: unknown, name: string): number | undefined {
   return amount;
 }
 
-function parseDateOnly(value: string, name: string): string {
+function readPositiveInteger(
+  value: unknown,
+  name: string,
+  max: number,
+): number | undefined {
+  const raw = readString(value);
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  const parsed = Number(raw);
+  if (!/^\d+$/.test(raw) || parsed < 1 || parsed > max) {
+    throw new BadRequestException(
+      `${name} must be an integer between 1 and ${max}`,
+    );
+  }
+
+  return parsed;
+}
+
+export function parseDateOnly(value: string, name: string): string {
   if (!DATE_ONLY.test(value)) {
     throw new BadRequestException(`${name} must be YYYY-MM-DD`);
   }

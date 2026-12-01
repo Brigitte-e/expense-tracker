@@ -5,8 +5,27 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { UpdateTransactionBodyCategory } from './updateTransactionBodyCategory';
+import type { UpdateTransactionBodyType } from './updateTransactionBodyType';
 
 export interface UpdateTransactionBody {
-  category?: UpdateTransactionBodyCategory;
+  date: string;
+  description: string;
+  /** @nullable */
+  merchant?: string | null;
+  /**
+     * @maximum 999999999999
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  type: UpdateTransactionBodyType;
+  /**
+     * Null leaves it to the category rules. Omit it when editing to keep it.
+     * @nullable
+     */
+  categoryId?: string | null;
+  /**
+     * ISO 4217 code. Ignored for imported transactions.
+     * @nullable
+     */
+  currency?: string | null;
 }

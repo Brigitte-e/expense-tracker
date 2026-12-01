@@ -6,14 +6,28 @@
  * OpenAPI spec version: 0.0.1
  */
 
+export * from './accountDto';
+export * from './accountDtoBank';
 export * from './authTokenDto';
+export * from './categoryDto';
+export * from './categoryPatternDto';
+export * from './categoryRuleDto';
 export * from './createCategoryRuleBody';
+export * from './createTransactionBody';
+export * from './createTransactionBodyType';
 export * from './credentialsDto';
+export * from './importDto';
+export * from './importDtoBank';
+export * from './importDtoStatus';
+export * from './importResultDto';
+export * from './importResultDtoBank';
+export * from './importResultDtoStatus';
 export * from './importStatementBody';
-export * from './importStatementBodyBank';
 export * from './publicUserDto';
-export * from './transactionsControllerFindAllCategory';
+export * from './transactionDto';
+export * from './transactionDtoType';
+export * from './transactionPageDto';
 export * from './transactionsControllerFindAllParams';
 export * from './transactionsControllerFindAllType';
 export * from './updateTransactionBody';
-export * from './updateTransactionBodyCategory';
+export * from './updateTransactionBodyType';

@@ -6,16 +6,27 @@
  * OpenAPI spec version: 0.0.1
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ImportDto,
+  ImportResultDto,
   ImportStatementBody
 } from '../../model';
 
@@ -27,6 +38,114 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
+
+export const getImportsControllerFindAllUrl = () => {
+
+
+
+
+  return `/imports`
+}
+
+export const importsControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ImportDto[]> => {
+
+  return apiFetch<ImportDto[]>(getImportsControllerFindAllUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getImportsControllerFindAllQueryKey = () => {
+    return [
+    `/imports`
+    ] as const;
+    }
+
+
+export const getImportsControllerFindAllQueryOptions = <TData = Awaited<ReturnType<typeof importsControllerFindAll>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getImportsControllerFindAllQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof importsControllerFindAll>>> = ({ signal }) => importsControllerFindAll({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ImportsControllerFindAllQueryResult = NonNullable<Awaited<ReturnType<typeof importsControllerFindAll>>>
+export type ImportsControllerFindAllQueryError = ErrorType<unknown>
+
+
+export function useImportsControllerFindAll<TData = Awaited<ReturnType<typeof importsControllerFindAll>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof importsControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof importsControllerFindAll>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useImportsControllerFindAll<TData = Awaited<ReturnType<typeof importsControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof importsControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof importsControllerFindAll>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useImportsControllerFindAll<TData = Awaited<ReturnType<typeof importsControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useImportsControllerFindAll<TData = Awaited<ReturnType<typeof importsControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof importsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getImportsControllerFindAllQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export const getImportsControllerImportStatementUrl = () => {
 
 
@@ -35,13 +154,11 @@ export const getImportsControllerImportStatementUrl = () => {
   return `/imports`
 }
 
-export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResultDto> => {
     const formData = new FormData();
 formData.append(`file`, importStatementBody.file);
-formData.append(`bank`, importStatementBody.bank);
-formData.append(`accountId`, importStatementBody.accountId);
 
-  return apiFetch<void>(getImportsControllerImportStatementUrl(),
+  return apiFetch<ImportResultDto>(getImportsControllerImportStatementUrl(),
   {
     ...options,
     method: 'POST'
@@ -97,4 +214,71 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getImportsControllerImportStatementMutationOptions(options), queryClient);
+    }
+    export const getImportsControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/imports/${id}`
+}
+
+export const importsControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<ImportDto> => {
+
+  return apiFetch<ImportDto>(getImportsControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getImportsControllerRemoveMutationKey = () => ['importsControllerRemove'] as const;
+
+export const getImportsControllerRemoveMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importsControllerRemove>>, TError,ImportsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importsControllerRemove>>, TError,ImportsControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getImportsControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importsControllerRemove>>, ImportsControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  importsControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportsControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof importsControllerRemove>>>
+
+    export type ImportsControllerRemoveMutationError = ErrorType<unknown>
+    export type ImportsControllerRemoveMutationVariables = {id: string}
+
+    export const useImportsControllerRemove = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importsControllerRemove>>, TError,ImportsControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importsControllerRemove>>,
+        TError,
+        ImportsControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportsControllerRemoveMutationOptions(options), queryClient);
     }

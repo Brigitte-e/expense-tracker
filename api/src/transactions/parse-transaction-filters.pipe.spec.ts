@@ -13,7 +13,6 @@ describe('parseTransactionFilters', () => {
         type: 'EXPENSE',
         from: '2026-08-01',
         to: '2026-08-31',
-        accountId: '33333333-3333-4333-8333-333333333333',
         minAmount: '10',
         maxAmount: '100.5',
         search: 'lidl',
@@ -23,7 +22,6 @@ describe('parseTransactionFilters', () => {
       type: 'EXPENSE',
       from: '2026-08-01',
       to: '2026-08-31',
-      accountId: '33333333-3333-4333-8333-333333333333',
       minAmount: 10,
       maxAmount: 100.5,
       search: 'lidl',
@@ -34,10 +32,16 @@ describe('parseTransactionFilters', () => {
     expect(parseTransactionFilters({ category: '', search: '  ' })).toEqual({});
   });
 
-  it('rejects an unknown category', () => {
-    expect(() => parseTransactionFilters({ category: 'FOOD' })).toThrow(
+  it('rejects a NUL character in search', () => {
+    expect(() => parseTransactionFilters({ search: 'a\0b' })).toThrow(
       BadRequestException,
     );
+  });
+
+  it("accepts a category that isn't a default one", () => {
+    expect(parseTransactionFilters({ category: 'FOOD' })).toEqual({
+      category: 'FOOD',
+    });
   });
 
   it('rejects an unknown type', () => {
@@ -62,6 +66,28 @@ describe('parseTransactionFilters', () => {
     expect(() =>
       parseTransactionFilters({ minAmount: '50', maxAmount: '10' }),
     ).toThrow(BadRequestException);
+  });
+});
+
+describe('pagination', () => {
+  it('parses page and pageSize', () => {
+    expect(parseTransactionFilters({ page: '3', pageSize: '50' })).toEqual({
+      page: 3,
+      pageSize: 50,
+    });
+  });
+
+  it.each([
+    { page: '0' },
+    { page: '-1' },
+    { page: '1.5' },
+    { page: '1e3' },
+    { page: '1000001' },
+    { pageSize: '0' },
+    { pageSize: '101' },
+    { pageSize: 'all' },
+  ])('rejects %j', (query) => {
+    expect(() => parseTransactionFilters(query)).toThrow(BadRequestException);
   });
 });
 

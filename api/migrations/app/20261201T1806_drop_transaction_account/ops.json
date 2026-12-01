@@ -1,0 +1,243 @@
+[
+  {
+    "id": "dropConstraint.transactions.transactions_accountId_fkey",
+    "label": "Drop constraint \"transactions_accountId_fkey\" on \"transactions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "transactions_accountId_fkey",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"transactions_accountId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_accountId_fkey",
+          "public",
+          "\"public\".\"transactions\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"transactions_accountId_fkey\" on \"transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"transactions_accountId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" DROP CONSTRAINT \"transactions_accountId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"transactions_accountId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_accountId_fkey",
+          "public",
+          "\"public\".\"transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"transactions_accountId_fkey\" on \"transactions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.transactions.transactions_accountId_date_idx_ea3a8ef5",
+    "label": "Drop index \"transactions_accountId_date_idx_ea3a8ef5\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_accountId_date_idx_ea3a8ef5",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_accountId_date_idx_ea3a8ef5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_accountId_date_idx_ea3a8ef5\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"transactions_accountId_date_idx_ea3a8ef5\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"transactions_accountId_date_idx_ea3a8ef5\"",
+        "sql": "DROP INDEX \"public\".\"transactions_accountId_date_idx_ea3a8ef5\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_accountId_date_idx_ea3a8ef5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_accountId_date_idx_ea3a8ef5\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"transactions_accountId_date_idx_ea3a8ef5\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.transactions.transactions_accountId_idx_cbfb3085",
+    "label": "Drop index \"transactions_accountId_idx_cbfb3085\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_accountId_idx_cbfb3085",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_accountId_idx_cbfb3085\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_accountId_idx_cbfb3085\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"transactions_accountId_idx_cbfb3085\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"transactions_accountId_idx_cbfb3085\"",
+        "sql": "DROP INDEX \"public\".\"transactions_accountId_idx_cbfb3085\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_accountId_idx_cbfb3085\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_accountId_idx_cbfb3085\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"transactions_accountId_idx_cbfb3085\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.transactions.accountId",
+    "label": "Drop column \"accountId\" from \"transactions\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "accountId",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"accountId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "transactions",
+          "accountId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"accountId\" on \"transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"accountId\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" DROP COLUMN \"accountId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"accountId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "transactions",
+          "accountId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"accountId\" on \"transactions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.imports.bank",
+    "label": "Drop NOT NULL on \"imports\".\"bank\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "bank",
+        "table": "imports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"bank\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "imports",
+          "bank"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"bank\" on \"imports\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"bank\"",
+        "sql": "ALTER TABLE \"public\".\"imports\" ALTER COLUMN \"bank\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"bank\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "imports",
+          "bank",
+          "YES"
+        ]
+      }
+    ]
+  }
+]

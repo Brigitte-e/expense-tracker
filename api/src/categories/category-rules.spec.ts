@@ -45,4 +45,13 @@ describe('matchCategory', () => {
       ]),
     ).toBe('RESTAURANTS');
   });
+
+  it('prefers the longer pattern on equal priority', () => {
+    const rules = [
+      { pattern: 'UBER', category: 'TRANSPORT', priority: 0 },
+      { pattern: 'UBER EATS', category: 'RESTAURANTS', priority: 0 },
+    ];
+    expect(matchCategory('Uber Eats', rules)).toBe('RESTAURANTS');
+    expect(matchCategory('Uber Eats', rules.reverse())).toBe('RESTAURANTS');
+  });
 });

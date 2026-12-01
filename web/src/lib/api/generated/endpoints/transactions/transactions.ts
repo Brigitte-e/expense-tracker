@@ -25,6 +25,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CreateTransactionBody,
+  TransactionDto,
+  TransactionPageDto,
   TransactionsControllerFindAllParams,
   UpdateTransactionBody
 } from '../../model';
@@ -87,9 +90,9 @@ export const getTransactionsControllerFindAllUrl = (params?: TransactionsControl
   return stringifiedParams.length > 0 ? `/transactions?${stringifiedParams}` : `/transactions`
 }
 
-export const transactionsControllerFindAll = async (params?: TransactionsControllerFindAllParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const transactionsControllerFindAll = async (params?: TransactionsControllerFindAllParams, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionPageDto> => {
 
-  return apiFetch<void>(getTransactionsControllerFindAllUrl(params),
+  return apiFetch<TransactionPageDto>(getTransactionsControllerFindAllUrl(params),
   {
     ...options,
     method: 'GET'
@@ -172,7 +175,74 @@ export function useTransactionsControllerFindAll<TData = Awaited<ReturnType<type
 
 
 
-export const getTransactionsControllerFindOneUrl = (id: string,) => {
+export const getTransactionsControllerCreateUrl = () => {
+
+
+
+
+  return `/transactions`
+}
+
+export const transactionsControllerCreate = async (createTransactionBody: CreateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
+
+  return apiFetch<TransactionDto>(getTransactionsControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createTransactionBody)
+  }
+);}
+
+
+
+
+
+export const getTransactionsControllerCreateMutationKey = () => ['transactionsControllerCreate'] as const;
+
+export const getTransactionsControllerCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerCreate>>, TError,TransactionsControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerCreate>>, TError,TransactionsControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getTransactionsControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transactionsControllerCreate>>, TransactionsControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  transactionsControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransactionsControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof transactionsControllerCreate>>>
+    export type TransactionsControllerCreateMutationBody = CreateTransactionBody
+    export type TransactionsControllerCreateMutationError = ErrorType<unknown>
+    export type TransactionsControllerCreateMutationVariables = {data: CreateTransactionBody}
+
+    export const useTransactionsControllerCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transactionsControllerCreate>>, TError,TransactionsControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transactionsControllerCreate>>,
+        TError,
+        TransactionsControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransactionsControllerCreateMutationOptions(options), queryClient);
+    }
+    export const getTransactionsControllerFindOneUrl = (id: string,) => {
 
 
 
@@ -180,9 +250,9 @@ export const getTransactionsControllerFindOneUrl = (id: string,) => {
   return `/transactions/${id}`
 }
 
-export const transactionsControllerFindOne = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const transactionsControllerFindOne = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
 
-  return apiFetch<void>(getTransactionsControllerFindOneUrl(id),
+  return apiFetch<TransactionDto>(getTransactionsControllerFindOneUrl(id),
   {
     ...options,
     method: 'GET'
@@ -274,12 +344,12 @@ export const getTransactionsControllerUpdateUrl = (id: string,) => {
 }
 
 export const transactionsControllerUpdate = async (id: string,
-    updateTransactionBody: UpdateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+    updateTransactionBody: UpdateTransactionBody, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
 
-  return apiFetch<void>(getTransactionsControllerUpdateUrl(id),
+  return apiFetch<TransactionDto>(getTransactionsControllerUpdateUrl(id),
   {
     ...options,
-    method: 'PATCH',
+    method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateTransactionBody)
   }
@@ -341,9 +411,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return `/transactions/${id}`
 }
 
-export const transactionsControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const transactionsControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionDto> => {
 
-  return apiFetch<void>(getTransactionsControllerRemoveUrl(id),
+  return apiFetch<TransactionDto>(getTransactionsControllerRemoveUrl(id),
   {
     ...options,
     method: 'DELETE'

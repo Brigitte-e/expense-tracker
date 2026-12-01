@@ -20,6 +20,7 @@ describe('PrivatParser', () => {
       amount: 10,
       currency: 'UAH',
       type: 'INCOME',
+      category: 'Transfer from my card',
       date: new Date('2026-07-14T11:15:25'),
     });
     expect(transactions[1]).toMatchObject({
@@ -29,6 +30,21 @@ describe('PrivatParser', () => {
       type: 'EXPENSE',
       date: new Date('2026-07-14T11:15:24'),
     });
+  });
+
+  it.each([
+    ['no Category column', '', ''],
+    ['an empty category', ',Category', ','],
+  ])('keeps a transaction with %s', async (_, header, value) => {
+    const [transaction] = await parser.parse(
+      Buffer.from(
+        `Date,Description,Amount in card currency,Card currency${header}\n` +
+          `14.07.2026 11:15:25,Corner shop,-10.0,UAH${value}\n`,
+      ),
+    );
+
+    expect(transaction).toMatchObject({ description: 'Corner shop' });
+    expect(transaction.category).toBeUndefined();
   });
 
   it('parses the sample PrivatBank xlsx statement', async () => {

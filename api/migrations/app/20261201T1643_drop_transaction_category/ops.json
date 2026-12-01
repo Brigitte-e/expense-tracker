@@ -1,0 +1,149 @@
+[
+  {
+    "id": "dropConstraint.transactions.transactions_categoryId_fkey",
+    "label": "Drop constraint \"transactions_categoryId_fkey\" on \"transactions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "transactions_categoryId_fkey",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"transactions_categoryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_categoryId_fkey",
+          "public",
+          "\"public\".\"transactions\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"transactions_categoryId_fkey\" on \"transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"transactions_categoryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" DROP CONSTRAINT \"transactions_categoryId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"transactions_categoryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "transactions_categoryId_fkey",
+          "public",
+          "\"public\".\"transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"transactions_categoryId_fkey\" on \"transactions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.transactions.transactions_categoryId_idx_15c304f2",
+    "label": "Drop index \"transactions_categoryId_idx_15c304f2\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "transactions_categoryId_idx_15c304f2",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"transactions_categoryId_idx_15c304f2\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_categoryId_idx_15c304f2\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"transactions_categoryId_idx_15c304f2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"transactions_categoryId_idx_15c304f2\"",
+        "sql": "DROP INDEX \"public\".\"transactions_categoryId_idx_15c304f2\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"transactions_categoryId_idx_15c304f2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"transactions_categoryId_idx_15c304f2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"transactions_categoryId_idx_15c304f2\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.transactions.categoryId",
+    "label": "Drop column \"categoryId\" from \"transactions\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categoryId",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categoryId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "transactions",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categoryId\" on \"transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"categoryId\"",
+        "sql": "ALTER TABLE \"public\".\"transactions\" DROP COLUMN \"categoryId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categoryId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "transactions",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"categoryId\" on \"transactions\""
+        }
+      }
+    ]
+  }
+]

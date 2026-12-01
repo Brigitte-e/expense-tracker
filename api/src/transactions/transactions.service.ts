@@ -1,21 +1,32 @@
 import {
-  BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
-import { CategorizedTransaction } from '../imports/types/categorized-transaction';
+import { manualAccountId } from '../accounts/manual-account';
+import { CategoriesService } from '../categories/categories.service';
+import { normalizeCategory } from '../categories/category-rules';
+import type { NormalizedTransaction } from '../imports/types/normalized-transaction';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
+  CreateTransactionInput,
   Transaction,
   TransactionFilters,
-  UpdateTransactionDto,
+  TransactionPage,
+  UpdateTransactionInput,
 } from './interfaces/transaction.interface';
+import { DEFAULT_PAGE_SIZE } from './interfaces/transaction.interface';
 import {
   startOfNextUtcDay,
   startOfUtcDay,
 } from './parse-transaction-filters.pipe';
-import { transactionHash } from './transaction-hash';
+import {
+  formatLocalDay,
+  statementHash,
+  transactionHash,
+} from './transaction-hash';
 
 type TransactionRow = {
   id: string;
@@ -25,10 +36,11 @@ type TransactionRow = {
   amount: unknown;
   currency: string;
   type: 'INCOME' | 'EXPENSE';
-  accountId: string;
+  userId: string;
+  transactionHash: string;
   importId: string | null;
+  categoryId: string | null;
   createdAt: string;
-  category: { name?: unknown };
 };
 
 type TransactionInsert = {
@@ -40,48 +52,103 @@ type TransactionInsert = {
   type: 'INCOME' | 'EXPENSE';
   transactionHash: string;
   userId: string;
-  categoryId: string;
-  accountId: string;
   importId: string;
 };
 
 @Injectable()
 export class TransactionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly categoriesService: CategoriesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async findAll(
     userId: string,
     filters: TransactionFilters = {},
-  ): Promise<Transaction[]> {
-    const query = await this.filteredQuery(userId, filters);
-    if (!query) {
-      return [];
+  ): Promise<TransactionPage> {
+    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = filters;
+
+    const query = this.filteredQuery(userId, filters);
+    if (filters.category) {
+      return this.findInCategory(userId, filters.category, query, {
+        page,
+        pageSize,
+      });
     }
 
-    const rows = await query
-      .orderBy((transaction) => transaction.date.desc())
-      .all();
+    const [rows, { total }] = await Promise.all([
+      newestFirst(query)
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .all(),
+      query.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
 
-    const transactions = rows.map((row) => this.toResponse(row));
-    if (!filters.search) {
-      return transactions;
-    }
-
-    const search = filters.search.toLowerCase();
-    return transactions.filter(
-      (transaction) =>
-        transaction.description.toLowerCase().includes(search) ||
-        transaction.merchant?.toLowerCase().includes(search),
-    );
+    return {
+      items: rows.map((row) => this.toResponse(row)),
+      total: Number(total),
+      page,
+      pageSize,
+    };
   }
 
   async findOne(userId: string, id: string): Promise<Transaction> {
-    const row = await this.prisma.client.orm.public.Transaction.where({
-      id,
-      userId,
-    })
-      .include('category')
-      .first();
+    return this.toResponse(await this.findRow(userId, id));
+  }
+
+  /** Adds a transaction by hand. */
+  async create(
+    userId: string,
+    input: CreateTransactionInput,
+  ): Promise<Transaction> {
+    const { Transaction } = this.prisma.client.orm.public;
+    await this.assertCategory(userId, input);
+    await this.rejectImported(userId, input);
+
+    const row = await rejectDuplicate(() =>
+      Transaction.create({
+        ...toColumns(input),
+        date: startOfUtcDay(input.date),
+        currency: input.currency,
+        transactionHash: manualHash(userId, input),
+        userId,
+        importId: null,
+      }),
+    );
+
+    return this.toResponse(row);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: UpdateTransactionInput,
+  ): Promise<Transaction> {
+    const { Transaction } = this.prisma.client.orm.public;
+    const existing = await this.findRow(userId, id);
+    await this.assertCategory(userId, input);
+
+    const isImported = existing.importId !== null;
+    // Matched to a statement: see claimManual.
+    const isClaimed = existing.transactionHash !== unclaimedHash(existing);
+    const isSameDay =
+      new Date(existing.date).toISOString().slice(0, 10) === input.date;
+    const currency = input.currency ?? existing.currency;
+
+    const row = await rejectDuplicate(() =>
+      Transaction.where({ id, userId }).update({
+        ...toColumns(input),
+        // Statements give a time of day, which the input doesn't have.
+        ...(!isSameDay && { date: startOfUtcDay(input.date) }),
+        // A statement's hash and currency stay as imported. Otherwise
+        // uploading the statement again would bring the original back.
+        ...(!isImported && { currency }),
+        ...(!isImported &&
+          !isClaimed && {
+            transactionHash: manualHash(userId, { ...input, currency }),
+          }),
+      }),
+    );
 
     if (!row) {
       throw new NotFoundException(`Transaction ${id} not found`);
@@ -90,107 +157,55 @@ export class TransactionsService {
     return this.toResponse(row);
   }
 
-  async update(
-    userId: string,
-    id: string,
-    dto: UpdateTransactionDto,
-  ): Promise<Transaction> {
-    await this.findOne(userId, id);
-
-    if (dto.category === undefined) {
-      return this.findOne(userId, id);
-    }
-
-    const category = await this.prisma.client.orm.public.Category.where({
-      name: dto.category,
-      userId,
-    }).first();
-
-    if (!category) {
-      throw new BadRequestException(`Unknown category: ${dto.category}`);
-    }
-
-    await this.prisma.client.orm.public.Transaction.where({ id }).update({
-      categoryId: category.id,
-    });
-
-    return this.findOne(userId, id);
-  }
-
   async remove(userId: string, id: string): Promise<Transaction> {
     const existing = await this.findOne(userId, id);
-    await this.prisma.client.orm.public.Transaction.where({ id }).delete();
+    await this.prisma.client.orm.public.Transaction.where({
+      id,
+      userId,
+    }).delete();
     return existing;
   }
 
   async createFromImport(input: {
     userId: string;
-    accountId: string;
     importId: string;
-    transactions: CategorizedTransaction[];
+    transactions: NormalizedTransaction[];
   }): Promise<{ imported: number; skipped: number }> {
-    const categories = await this.prisma.client.orm.public.Category.where({
-      userId: input.userId,
-    }).all();
-    const categoryIds = new Map(
-      categories.map((category) => [category.name, category.id]),
-    );
-
     const unique = new Map<
       string,
-      CategorizedTransaction & { transactionHash: string }
+      NormalizedTransaction & { transactionHash: string }
     >();
 
     for (const transaction of input.transactions) {
-      const hash = transactionHash({
-        date: transaction.date,
-        amount: transaction.amount,
-        description: transaction.description,
-        accountId: input.accountId,
-      });
+      const hash = statementHash({ ...transaction, userId: input.userId });
       if (!unique.has(hash)) {
         unique.set(hash, { ...transaction, transactionHash: hash });
       }
     }
 
-    const hashes = [...unique.keys()];
-    const existing = hashes.length
-      ? await this.prisma.client.orm.public.Transaction.where({
-          accountId: input.accountId,
-        })
-          .select('transactionHash')
-          .all()
-      : [];
-    const existingHashes = new Set(existing.map((row) => row.transactionHash));
-
-    const toInsert = [...unique.values()].filter(
-      (transaction) => !existingHashes.has(transaction.transactionHash),
+    const isKnown =
+      unique.size > 0 ? await this.loadKnown(input.userId) : () => false;
+    const added = [...unique.values()].filter(
+      (transaction) => !isKnown(transaction),
+    );
+    const claimed = await this.claimManual(input.userId, added);
+    const toInsert = added.filter(
+      (transaction) => !claimed.has(transaction.transactionHash),
     );
 
     if (toInsert.length > 0) {
       await this.insertSkippingDuplicates(
-        toInsert.map((transaction) => {
-          const categoryId = categoryIds.get(transaction.category);
-          if (!categoryId) {
-            throw new BadRequestException(
-              `Unknown category: ${transaction.category}`,
-            );
-          }
-
-          return {
-            date: transaction.date.toISOString(),
-            description: transaction.description,
-            merchant: transaction.merchant ?? null,
-            amount: toNumericAmount(transaction.amount),
-            currency: transaction.currency,
-            type: transaction.type,
-            transactionHash: transaction.transactionHash,
-            categoryId,
-            userId: input.userId,
-            accountId: input.accountId,
-            importId: input.importId,
-          };
-        }),
+        toInsert.map((transaction) => ({
+          date: transaction.date.toISOString(),
+          description: transaction.description,
+          merchant: transaction.merchant ?? null,
+          amount: toNumericAmount(transaction.amount),
+          currency: transaction.currency,
+          type: transaction.type,
+          transactionHash: transaction.transactionHash,
+          userId: input.userId,
+          importId: input.importId,
+        })),
       );
     }
 
@@ -200,30 +215,217 @@ export class TransactionsService {
     };
   }
 
-  private async filteredQuery(userId: string, filters: TransactionFilters) {
+  /** Tells which statement rows the user already has. */
+  private async loadKnown(
+    userId: string,
+  ): Promise<
+    (row: NormalizedTransaction & { transactionHash: string }) => boolean
+  > {
+    const { Account, Transaction } = this.prisma.client.orm.public;
+    const [accounts, existing] = await Promise.all([
+      Account.where({ userId }).select('id').all(),
+      Transaction.where({ userId })
+        .select('transactionHash', 'currency', 'importId')
+        .all(),
+    ]);
+    const rows = new Map(existing.map((row) => [row.transactionHash, row]));
+
+    return (transaction) =>
+      rows.has(transaction.transactionHash) ||
+      accounts.some(({ id }) => {
+        const row = rows.get(
+          transactionHash({ ...transaction, accountId: id }),
+        );
+        // These hashes leave out the currency. Only an imported transaction's
+        // currency is sure to be the statement's.
+        return (
+          row !== undefined &&
+          (row.importId === null || row.currency === transaction.currency)
+        );
+      });
+  }
+
+  /**
+   * Finds the statement rows the user already added by hand, and returns their
+   * hashes. The bank words its descriptions differently, so they only decide
+   * between several candidates. The manual transaction takes the statement's
+   * hash: it stands for one row only, and importing that row again skips it.
+   */
+  private async claimManual(
+    userId: string,
+    transactions: (NormalizedTransaction & { transactionHash: string })[],
+  ): Promise<Set<string>> {
+    const claimed = new Set<string>();
+    if (transactions.length === 0) {
+      return claimed;
+    }
+
+    const { Transaction } = this.prisma.client.orm.public;
+    const manual = await Transaction.where({
+      userId,
+      importId: null,
+    }).all();
+    const candidates = new Map(
+      manual
+        .filter((row) => row.transactionHash === unclaimedHash(row))
+        .map((row) => [row.id, row]),
+    );
+
+    // All exact descriptions first, so no other row takes their match.
+    for (const isExact of [true, false]) {
+      for (const transaction of transactions) {
+        if (claimed.has(transaction.transactionHash)) {
+          continue;
+        }
+
+        const match = [...candidates.values()].find(
+          (row) =>
+            new Date(row.date).toISOString().slice(0, 10) ===
+              formatLocalDay(transaction.date) &&
+            isSameMoney(row, transaction) &&
+            (!isExact || isSameText(row.description, transaction.description)),
+        );
+        if (!match) {
+          continue;
+        }
+
+        candidates.delete(match.id);
+        const isTaken = await this.claim(
+          userId,
+          match,
+          transaction.transactionHash,
+        );
+        if (isTaken) {
+          claimed.add(transaction.transactionHash);
+        }
+      }
+    }
+
+    return claimed;
+  }
+
+  private async claim(
+    userId: string,
+    row: { id: string; transactionHash: string },
+    hash: string,
+  ): Promise<boolean> {
+    try {
+      // By hash too: it may have been edited or claimed in the meantime.
+      const updated = await this.prisma.client.orm.public.Transaction.where({
+        id: row.id,
+        userId,
+        transactionHash: row.transactionHash,
+      }).update({ transactionHash: hash });
+      return updated !== null;
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      // Another import just added the statement's row.
+      return true;
+    }
+  }
+
+  /** Rejects adding by hand what a statement already brought. */
+  private async rejectImported(
+    userId: string,
+    input: CreateTransactionInput,
+  ): Promise<void> {
+    const day = new Date(`${input.date}T00:00:00`);
+    const nextDay = new Date(day);
+    nextDay.setDate(day.getDate() + 1);
+
+    // A statement's day is local, like in its hash.
+    const rows = await this.prisma.client.orm.public.Transaction.where({
+      userId,
+      type: input.type,
+      currency: input.currency,
+      amount: toNumericAmount(input.amount),
+    })
+      .where((transaction) => transaction.date.gte(day.toISOString()))
+      .where((transaction) => transaction.date.lt(nextDay.toISOString()))
+      .all();
+
+    if (
+      rows.some(
+        (row) =>
+          row.importId !== null &&
+          isSameText(row.description, input.description),
+      )
+    ) {
+      throw new ConflictException(
+        'This transaction was already imported from a statement',
+      );
+    }
+  }
+
+  private async assertCategory(
+    userId: string,
+    { categoryId }: Pick<UpdateTransactionInput, 'categoryId'>,
+  ): Promise<void> {
+    if (categoryId) {
+      await this.categoriesService.assertOwned(userId, categoryId);
+    }
+  }
+
+  private async findRow(userId: string, id: string) {
+    const row = await this.prisma.client.orm.public.Transaction.where({
+      id,
+      userId,
+    }).first();
+
+    if (!row) {
+      throw new NotFoundException(`Transaction ${id} not found`);
+    }
+
+    return row;
+  }
+
+  /** Rules can decide the category, so the database can't filter by it. */
+  private async findInCategory(
+    userId: string,
+    category: string,
+    query: TransactionQuery,
+    { page, pageSize }: { page: number; pageSize: number },
+  ): Promise<TransactionPage> {
+    const [categoryOf, rows] = await Promise.all([
+      this.categoriesService.loadMatcher(userId),
+      newestFirst(query).select('id', 'description', 'categoryId').all(),
+    ]);
+    const name = normalizeCategory(category);
+    const ids = rows
+      .filter(
+        ({ description, categoryId }) =>
+          categoryOf(description, categoryId) === name,
+      )
+      .map(({ id }) => id);
+
+    const start = (page - 1) * pageSize;
+    const pageIds = ids.slice(start, start + pageSize);
+    const items =
+      pageIds.length > 0
+        ? await newestFirst(
+            this.prisma.client.orm.public.Transaction.where({ userId }).where(
+              (transaction) => transaction.id.in(pageIds),
+            ),
+          ).all()
+        : [];
+
+    return {
+      items: items.map((row) => this.toResponse(row)),
+      total: ids.length,
+      page,
+      pageSize,
+    };
+  }
+
+  private filteredQuery(userId: string, filters: TransactionFilters) {
     let query = this.prisma.client.orm.public.Transaction.where({
       userId,
-    }).include('category');
-
-    if (filters.category) {
-      const category = await this.prisma.client.orm.public.Category.where({
-        name: filters.category,
-        userId,
-      }).first();
-
-      if (!category) {
-        return null;
-      }
-
-      query = query.where({ categoryId: category.id });
-    }
+    });
 
     if (filters.type) {
       query = query.where({ type: filters.type });
-    }
-
-    if (filters.accountId) {
-      query = query.where({ accountId: filters.accountId });
     }
 
     if (filters.from) {
@@ -244,6 +446,16 @@ export class TransactionsService {
     if (filters.maxAmount !== undefined) {
       const maxAmount = toNumericAmount(filters.maxAmount);
       query = query.where((transaction) => transaction.amount.lte(maxAmount));
+    }
+
+    if (filters.search) {
+      const pattern = `%${escapeLike(filters.search)}%`;
+      query = query.where((transaction) =>
+        or(
+          transaction.description.ilike(pattern),
+          transaction.merchant.ilike(pattern),
+        ),
+      );
     }
 
     return query;
@@ -272,10 +484,6 @@ export class TransactionsService {
   }
 
   private toResponse(row: TransactionRow): Transaction {
-    if (typeof row.category.name !== 'string') {
-      throw new Error('Transaction is missing category name');
-    }
-
     return {
       id: row.id,
       date: row.date,
@@ -284,16 +492,103 @@ export class TransactionsService {
       amount: Number(row.amount),
       currency: row.currency,
       type: row.type,
-      category: row.category.name,
-      accountId: row.accountId,
       importId: row.importId,
+      categoryId: row.categoryId,
       createdAt: row.createdAt,
     };
   }
 }
 
+type TransactionQuery = ReturnType<TransactionsService['filteredQuery']>;
+
+// The id breaks ties, so rows can't repeat or go missing across pages.
+function newestFirst(query: TransactionQuery) {
+  return query.orderBy([
+    (transaction) => transaction.date.desc(),
+    (transaction) => transaction.id.desc(),
+  ]);
+}
+
+type EditableFields = Pick<
+  UpdateTransactionInput,
+  'date' | 'description' | 'merchant' | 'amount' | 'type' | 'categoryId'
+>;
+
+function toColumns(input: EditableFields) {
+  return {
+    description: input.description,
+    merchant: input.merchant,
+    amount: toNumericAmount(input.amount),
+    type: input.type,
+    ...(input.categoryId !== undefined && { categoryId: input.categoryId }),
+  };
+}
+
+/** The hash of a transaction added by hand, until a statement matches it. */
+function manualHash(
+  userId: string,
+  {
+    date,
+    amount,
+    description,
+    currency,
+  }: Pick<
+    CreateTransactionInput,
+    'date' | 'amount' | 'description' | 'currency'
+  >,
+): string {
+  // The hash uses the local day; without an offset this is local time.
+  return transactionHash({
+    date: new Date(`${date}T12:00:00`),
+    amount,
+    description,
+    accountId: `${manualAccountId(userId)}\n${currency}`,
+  });
+}
+
+function unclaimedHash(row: TransactionRow): string {
+  return manualHash(row.userId, {
+    ...row,
+    date: new Date(row.date).toISOString().slice(0, 10),
+    amount: Number(row.amount),
+  });
+}
+
+function isSameMoney(
+  row: TransactionRow,
+  { amount, currency, type }: NormalizedTransaction,
+): boolean {
+  return (
+    toNumericAmount(Number(row.amount)) === toNumericAmount(amount) &&
+    row.currency === currency &&
+    row.type === type
+  );
+}
+
+function isSameText(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+async function rejectDuplicate<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!isUniqueViolation(error)) {
+      throw error;
+    }
+    throw new ConflictException(
+      'This account already has a transaction with the same date, amount and description',
+    );
+  }
+}
+
 function toNumericAmount(amount: number): Numeric<19, 4> {
   return amount.toFixed(4) as Numeric<19, 4>;
+}
+
+// % and _ are wildcards in LIKE; match them literally.
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 function isUniqueViolation(error: unknown): boolean {

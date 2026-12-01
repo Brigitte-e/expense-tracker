@@ -1,9 +1,11 @@
 import {
-  Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
+  Param,
   ParseFilePipe,
   ParseUUIDPipe,
   Post,
@@ -11,26 +13,29 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiProperty } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiProperty,
+} from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { ImportsService, type ImportResult } from './imports.service';
-import { ParseBankPipe } from './parse-bank.pipe';
+import { ImportDto, ImportResultDto } from './import.dto';
+import {
+  ImportsService,
+  type ImportResponse,
+  type ImportResult,
+} from './imports.service';
 import {
   MAX_STATEMENT_BYTES,
   StatementFileValidator,
 } from './statement-file.validator';
-import { BANKS, type Bank } from './types/bank';
 
 class ImportStatementBody {
   @ApiProperty({ type: 'string', format: 'binary' })
   file: unknown;
-
-  @ApiProperty({ type: String, enum: BANKS, example: BANKS[0] })
-  bank: Bank;
-
-  @ApiProperty({ type: String, format: 'uuid' })
-  accountId: string;
 }
 
 type StatementUpload = {
@@ -44,6 +49,21 @@ type StatementUpload = {
 export class ImportsController {
   constructor(private readonly importsService: ImportsService) {}
 
+  @Get()
+  @ApiOkResponse({ type: [ImportDto] })
+  findAll(@CurrentUser() user: AuthUser): Promise<ImportResponse[]> {
+    return this.importsService.findAll(user.id);
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ type: ImportDto })
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImportResponse> {
+    return this.importsService.remove(user.id, id);
+  }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
@@ -51,6 +71,7 @@ export class ImportsController {
   )
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: ImportStatementBody })
+  @ApiCreatedResponse({ type: ImportResultDto })
   importStatement(
     @CurrentUser() user: AuthUser,
     @UploadedFile(
@@ -63,15 +84,11 @@ export class ImportsController {
       }),
     )
     file: StatementUpload,
-    @Body('bank', ParseBankPipe) bank: Bank,
-    @Body('accountId', ParseUUIDPipe) accountId: string,
   ): Promise<ImportResult> {
     return this.importsService.importStatement({
       userId: user.id,
       file: file.buffer,
       fileName: file.originalname,
-      bank,
-      accountId,
     });
   }
 }

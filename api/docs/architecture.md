@@ -25,9 +25,9 @@ The API provides HTTP endpoints for authentication, accounts, bank statement imp
 | `AuthModule` | Registration, login, JWT bearer guards, and current-user resolution | NestJS JWT, bcryptjs |
 | `UsersModule` | User persistence and public user projections | Prisma ORM contract |
 | `AccountsModule` | Account listing and ownership checks | Prisma ORM contract |
-| `TransactionsModule` | Filtering, retrieval, updates, deletion, import creation, and hash deduplication | Prisma ORM contract |
+| `TransactionsModule` | Filtering, retrieval, manual creation, updates, deletion, import creation, and hash deduplication | Prisma ORM contract |
 | `ImportsModule` | Multipart statement uploads, bank parser resolution, import lifecycle, and categorization | Express multipart, CSV, XLSX |
-| `CategoriesModule` | Fixed categories, description classification, and category rules | TypeScript |
+| `CategoriesModule` | User category lists, description classification, and category rules | TypeScript |
 | `StatisticsModule` | Summary, category, and monthly expense calculations | TypeScript, Prisma ORM contract |
 | `PrismaModule` | Database client lifecycle and generated Prisma contract access | Prisma ORM contract/Postgres runtime |
 | Swagger setup | OpenAPI document and interactive `/docs` UI | `@nestjs/swagger` |
@@ -104,8 +104,7 @@ sequenceDiagram
   Prisma->>PostgreSQL: Account lookup
   ImportsService->>Parser: Parse CSV/XLS/XLSX statement
   Parser-->>ImportsService: Raw transactions
-  ImportsService->>CategoriesService: Categorize descriptions
-  CategoriesService-->>ImportsService: Categorized transactions
+  ImportsService->>CategoriesService: Add missing categories and rules
   ImportsService->>TransactionsService: Bulk create with import and account IDs
   TransactionsService->>Prisma: Deduplicate by transactionHash
   Prisma->>PostgreSQL: Insert unique transactions
@@ -117,7 +116,7 @@ The upload pipeline is:
 1. Validate file size and statement format.
 2. Resolve the `REVOLUT`, `MONOBANK`, or `PRIVAT` parser.
 3. Parse statement transactions.
-4. Apply category rules in descending priority.
+4. Add the statement's missing categories and rules to the user's list.
 5. Deduplicate transactions by global `transactionHash`.
 6. Mark the import `COMPLETED` or `FAILED`.
 
@@ -133,21 +132,22 @@ The Prisma contract is declared in `src/prisma/contract.prisma`:
 | `Account` | User-owned bank account metadata |
 | `Import` | Statement upload lifecycle and status |
 | `Transaction` | Stored income or expense record |
-| `Category` | Fixed expense classification value |
+| `Category` | User-owned expense category |
 | `CategoryRule` | Description-to-category matching rule |
 
 Important invariants:
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and supports import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
 - Import statuses are `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED`.
 - Every account and import operation must match the authenticated user.
 - Category matching is case-insensitive against description substrings.
-- Rules are ordered by descending priority.
+- Rules are ordered by descending priority, then longest pattern, then alphabetically.
 
 ## Categories
 
-Fixed category values are:
+Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. A transaction stores a `categoryId` only when the user chooses one; otherwise the rules decide, and clients render it from this list. The defaults are:
 
 `GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
 

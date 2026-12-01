@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CategoryRuleDto,
   CreateCategoryRuleBody
 } from '../../model';
 
@@ -79,9 +80,9 @@ export const getCategoryRulesControllerFindAllUrl = () => {
   return `/category-rules`
 }
 
-export const categoryRulesControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const categoryRulesControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CategoryRuleDto[]> => {
 
-  return apiFetch<void>(getCategoryRulesControllerFindAllUrl(),
+  return apiFetch<CategoryRuleDto[]>(getCategoryRulesControllerFindAllUrl(),
   {
     ...options,
     method: 'GET'
@@ -172,9 +173,9 @@ export const getCategoryRulesControllerCreateUrl = () => {
   return `/category-rules`
 }
 
-export const categoryRulesControllerCreate = async (createCategoryRuleBody: CreateCategoryRuleBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const categoryRulesControllerCreate = async (createCategoryRuleBody: CreateCategoryRuleBody, options?: Parameters<typeof apiFetch>[1]): Promise<CategoryRuleDto> => {
 
-  return apiFetch<void>(getCategoryRulesControllerCreateUrl(),
+  return apiFetch<CategoryRuleDto>(getCategoryRulesControllerCreateUrl(),
   {
     ...options,
     method: 'POST',
@@ -239,9 +240,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return `/category-rules/${id}`
 }
 
-export const categoryRulesControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const categoryRulesControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<CategoryRuleDto> => {
 
-  return apiFetch<void>(getCategoryRulesControllerRemoveUrl(id),
+  return apiFetch<CategoryRuleDto>(getCategoryRulesControllerRemoveUrl(id),
   {
     ...options,
     method: 'DELETE'

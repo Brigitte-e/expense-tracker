@@ -12,9 +12,8 @@ const transaction = {
   amount: 9.99,
   currency: 'EUR',
   type: 'EXPENSE' as const,
-  category: 'SUBSCRIPTIONS',
-  accountId: '22222222-2222-4222-8222-222222222222',
   importId: null,
+  categoryId: null,
   createdAt: '2026-08-20T10:00:00.000Z',
 };
 
@@ -23,6 +22,7 @@ describe('TransactionsController', () => {
   const transactionsService = {
     findAll: jest.fn(),
     findOne: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
   };
@@ -41,15 +41,19 @@ describe('TransactionsController', () => {
   });
 
   it('lists transactions', async () => {
-    transactionsService.findAll.mockResolvedValue([transaction]);
-    await expect(controller.findAll(user, {})).resolves.toEqual([
-      transaction,
-    ]);
+    const page = { items: [transaction], total: 1, page: 1, pageSize: 20 };
+    transactionsService.findAll.mockResolvedValue(page);
+    await expect(controller.findAll(user, {})).resolves.toEqual(page);
     expect(transactionsService.findAll).toHaveBeenCalledWith(user.id, {});
   });
 
   it('forwards query filters', async () => {
-    transactionsService.findAll.mockResolvedValue([]);
+    transactionsService.findAll.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    });
     await controller.findAll(user, {
       category: 'GROCERIES',
       type: 'EXPENSE',
@@ -71,19 +75,31 @@ describe('TransactionsController', () => {
     );
   });
 
-  it('patches the category', async () => {
-    const updated = { ...transaction, category: 'SUBSCRIPTIONS' };
-    transactionsService.update.mockResolvedValue(updated);
+  it('creates and updates a transaction', async () => {
+    const fields = {
+      date: '2026-08-20',
+      description: 'Amazon Prime',
+      merchant: null,
+      amount: 9.99,
+      type: 'EXPENSE' as const,
+    };
+    const create = { ...fields, currency: 'EUR' };
+    const update = {
+      ...fields,
+      currency: null,
+    };
+    transactionsService.create.mockResolvedValue(transaction);
+    transactionsService.update.mockResolvedValue(transaction);
 
+    await expect(controller.create(user, create)).resolves.toEqual(transaction);
     await expect(
-      controller.update(user, transaction.id, { category: 'SUBSCRIPTIONS' }),
-    ).resolves.toEqual(updated);
+      controller.update(user, transaction.id, update),
+    ).resolves.toEqual(transaction);
+    expect(transactionsService.create).toHaveBeenCalledWith(user.id, create);
     expect(transactionsService.update).toHaveBeenCalledWith(
       user.id,
       transaction.id,
-      {
-        category: 'SUBSCRIPTIONS',
-      },
+      update,
     );
   });
 

@@ -4,6 +4,7 @@ import {
   hasHeaders,
   mapSpreadsheet,
   parseAmount,
+  parseCurrency,
   parseDate,
   toSignedTransaction,
 } from './spreadsheet';
@@ -34,11 +35,15 @@ export class PrivatParser implements StatementParser {
       return null;
     }
 
-    return toSignedTransaction(
+    const transaction = toSignedTransaction(
       date,
       row.Description,
       parseAmount(row['Amount in card currency']),
-      row['Card currency'],
+      parseCurrency(row['Card currency'], row['Amount in card currency']),
     );
+
+    return transaction && row.Category
+      ? { ...transaction, category: row.Category }
+      : transaction;
   }
 }

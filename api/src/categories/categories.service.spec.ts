@@ -16,6 +16,7 @@ function mockModel() {
     first: jest.fn(),
     all: jest.fn(),
     create: jest.fn(),
+    createAll: jest.fn(),
     delete: jest.fn(),
   };
   model.where.mockReturnValue(model);
@@ -27,6 +28,7 @@ describe('CategoriesService', () => {
   let service: CategoriesService;
   const Category = mockModel();
   const CategoryRule = mockModel();
+  const orm = { public: { Category, CategoryRule } };
 
   const restaurants = {
     id: '22222222-2222-4222-8222-222222222222',
@@ -42,8 +44,10 @@ describe('CategoriesService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    Category.all.mockReset().mockResolvedValue([]);
     Category.where.mockReturnValue(Category);
     CategoryRule.where.mockReturnValue(CategoryRule);
+    CategoryRule.all.mockResolvedValue([]);
     CategoryRule.include.mockReturnValue(CategoryRule);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -53,9 +57,8 @@ describe('CategoriesService', () => {
           provide: PrismaService,
           useValue: {
             client: {
-              orm: {
-                public: { Category, CategoryRule },
-              },
+              orm,
+              transaction: (run: (tx: unknown) => unknown) => run({ orm }),
             },
           },
         },
@@ -65,37 +68,142 @@ describe('CategoriesService', () => {
     service = module.get(CategoriesService);
   });
 
-  it('categorizes from database rules', async () => {
+  it('matches descriptions with the rules of the user', async () => {
+    CategoryRule.all.mockResolvedValue([
+      { ...starbucksRule, category: { name: 'COFFEE AND CAKE' } },
+    ]);
+
+    const categoryOf = await service.loadMatcher(userId);
+
+    expect(categoryOf('Starbucks Rambla')).toBe('COFFEE AND CAKE');
+    expect(categoryOf('UNKNOWN CAFE')).toBe('OTHER');
+    expect(CategoryRule.where).toHaveBeenCalledWith({ userId });
+  });
+
+  it('puts the category the user chose before the rules', async () => {
+    const other = { id: 'cat-other', name: 'OTHER' };
+    Category.all.mockResolvedValue([restaurants, other]);
     CategoryRule.all.mockResolvedValue([starbucksRule]);
 
+    const categoryOf = await service.loadMatcher(userId);
+
+    expect(categoryOf('Starbucks', other.id)).toBe('OTHER');
+    expect(categoryOf('Unknown', restaurants.id)).toBe('RESTAURANTS');
+    expect(categoryOf('Starbucks', null)).toBe('RESTAURANTS');
+    expect(Category.where).toHaveBeenCalledWith({ userId });
+  });
+
+  it("only accepts the user's own categories", async () => {
+    Category.first.mockResolvedValueOnce(restaurants);
+    await service.assertOwned(userId, restaurants.id);
+    expect(Category.where).toHaveBeenCalledWith({ id: restaurants.id, userId });
+
+    Category.first.mockResolvedValueOnce(null);
     await expect(
-      service.categorizeAll(userId, [
-        {
-          date: new Date('2026-08-20T10:00:00.000Z'),
-          description: 'STARBUCKS RAMBLA',
-          amount: 4.5,
-          currency: 'EUR',
-          type: 'EXPENSE',
-        },
-        {
-          date: new Date('2026-08-20T11:00:00.000Z'),
-          description: 'UNKNOWN CAFE',
-          amount: 8,
-          currency: 'EUR',
-          type: 'EXPENSE',
-        },
-      ]),
-    ).resolves.toEqual([
-      expect.objectContaining({
-        description: 'STARBUCKS RAMBLA',
-        category: 'RESTAURANTS',
-      }),
-      expect.objectContaining({
-        description: 'UNKNOWN CAFE',
-        category: 'OTHER',
-      }),
+      service.assertOwned(userId, restaurants.id),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('lists categories with their rules, OTHER last', async () => {
+    Category.all.mockResolvedValue([
+      { id: 'cat-other', name: 'OTHER' },
+      { id: 'cat-travel', name: 'TRAVEL' },
+      restaurants,
     ]);
+    CategoryRule.all.mockResolvedValue([starbucksRule]);
+
+    await expect(service.findAll(userId)).resolves.toEqual([
+      {
+        ...restaurants,
+        rules: [{ id: 'rule-1', pattern: 'STARBUCKS', priority: 0 }],
+      },
+      { id: 'cat-travel', name: 'TRAVEL', rules: [] },
+      { id: 'cat-other', name: 'OTHER', rules: [] },
+    ]);
+    expect(Category.where).toHaveBeenCalledWith({ userId });
     expect(CategoryRule.where).toHaveBeenCalledWith({ userId });
+  });
+
+  describe('addFromStatement', () => {
+    const transaction = (description: string, category?: string) => ({
+      date: new Date('2026-08-20T10:00:00.000Z'),
+      description,
+      amount: 1,
+      currency: 'UAH',
+      type: 'EXPENSE' as const,
+      ...(category !== undefined && { category }),
+    });
+
+    it('does nothing for a statement without categories', async () => {
+      await service.addFromStatement(userId, [transaction('LIDL')]);
+      expect(Category.createAll).not.toHaveBeenCalled();
+      expect(CategoryRule.createAll).not.toHaveBeenCalled();
+    });
+
+    it('adds only the categories the user lacks, with rules', async () => {
+      Category.all
+        .mockResolvedValueOnce([restaurants])
+        .mockResolvedValueOnce([
+          restaurants,
+          { id: 'cat-new', name: 'TRAVEL' },
+        ]);
+
+      await service.addFromStatement(userId, [
+        transaction('Hotel', 'Travel'),
+        transaction('Hotel', ' travel '),
+        transaction('Pizza', 'Restaurants'),
+      ]);
+
+      expect(Category.createAll).toHaveBeenCalledWith([
+        { name: 'TRAVEL', userId },
+      ]);
+      expect(CategoryRule.createAll).toHaveBeenCalledWith([
+        { pattern: 'HOTEL', categoryId: 'cat-new', priority: -1, userId },
+        { pattern: 'PIZZA', categoryId: restaurants.id, priority: -1, userId },
+      ]);
+    });
+
+    it.each([undefined, '', '   '])(
+      'shows a transaction whose category is %p under OTHER',
+      async (category) => {
+        await service.addFromStatement(userId, [
+          transaction('Corner shop', category),
+        ]);
+
+        expect(Category.createAll).not.toHaveBeenCalled();
+        expect(CategoryRule.createAll).not.toHaveBeenCalled();
+        const categoryOf = await service.loadMatcher(userId);
+        expect(categoryOf('Corner shop')).toBe('OTHER');
+      },
+    );
+
+    it('leaves descriptions the user already has a rule for', async () => {
+      Category.all.mockResolvedValue([
+        restaurants,
+        { id: 'cat-travel', name: 'TRAVEL' },
+      ]);
+      CategoryRule.all.mockResolvedValue([starbucksRule]);
+
+      await service.addFromStatement(userId, [
+        transaction('Starbucks Airport', 'Travel'),
+      ]);
+
+      expect(CategoryRule.createAll).not.toHaveBeenCalled();
+    });
+
+    it('adds no rule for a description in several categories', async () => {
+      Category.all.mockResolvedValue([
+        { id: 'cat-a', name: 'A' },
+        { id: 'cat-b', name: 'B' },
+      ]);
+
+      await service.addFromStatement(userId, [
+        transaction('Shop', 'A'),
+        transaction('Shop', 'B'),
+      ]);
+
+      expect(CategoryRule.createAll).not.toHaveBeenCalled();
+    });
   });
 
   it('creates a rule from a category name', async () => {

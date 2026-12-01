@@ -8,6 +8,14 @@
 import * as zod from 'zod';
 
 
+export const transactionsControllerFindAllQueryPageSizeDefault = 20;
+export const transactionsControllerFindAllQueryPageSizeMin = 1;
+export const transactionsControllerFindAllQueryPageSizeMax = 100;
+
+export const transactionsControllerFindAllQueryPageDefault = 1;
+export const transactionsControllerFindAllQueryPageMin = 1;
+export const transactionsControllerFindAllQueryPageMax = 1000000;
+
 export const transactionsControllerFindAllQueryMaxAmountMin = 0;
 
 export const transactionsControllerFindAllQueryMinAmountMin = 0;
@@ -15,37 +23,126 @@ export const transactionsControllerFindAllQueryMinAmountMin = 0;
 
 
 export const TransactionsControllerFindAllQueryParams = zod.object({
+  "pageSize": zod.int().min(transactionsControllerFindAllQueryPageSizeMin).max(transactionsControllerFindAllQueryPageSizeMax).default(transactionsControllerFindAllQueryPageSizeDefault),
+  "page": zod.int().min(transactionsControllerFindAllQueryPageMin).max(transactionsControllerFindAllQueryPageMax).default(transactionsControllerFindAllQueryPageDefault),
   "search": zod.string().optional(),
   "maxAmount": zod.number().min(transactionsControllerFindAllQueryMaxAmountMin).optional(),
   "minAmount": zod.number().min(transactionsControllerFindAllQueryMinAmountMin).optional(),
-  "accountId": zod.uuid().optional(),
   "to": zod.iso.date().optional(),
   "from": zod.iso.date().optional(),
   "type": zod.enum(['INCOME', 'EXPENSE']).optional(),
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']).optional()
+  "category": zod.string().optional()
 })
 
-export const TransactionsControllerFindAllResponse = zod.unknown()
+export const TransactionsControllerFindAllResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "total": zod.int().describe('Matching transactions across all pages'),
+  "page": zod.int(),
+  "pageSize": zod.int()
+})
+
+export const transactionsControllerCreateBodyAmountExclusiveMin = 0;
+export const transactionsControllerCreateBodyAmountMax = 999999999999;
+
+
+
+export const TransactionsControllerCreateBody = zod.object({
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "merchant": zod.string().nullish(),
+  "amount": zod.number().gt(transactionsControllerCreateBodyAmountExclusiveMin).max(transactionsControllerCreateBodyAmountMax),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "categoryId": zod.uuid().nullish().describe('Null leaves it to the category rules. Omit it when editing to keep it.'),
+  "currency": zod.string().describe('ISO 4217 code')
+})
+
+export const TransactionsControllerCreateResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 
 export const TransactionsControllerFindOneParams = zod.object({
   "id": zod.string()
 })
 
-export const TransactionsControllerFindOneResponse = zod.unknown()
+export const TransactionsControllerFindOneResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 
 export const TransactionsControllerUpdateParams = zod.object({
   "id": zod.string()
 })
 
+export const transactionsControllerUpdateBodyAmountExclusiveMin = 0;
+export const transactionsControllerUpdateBodyAmountMax = 999999999999;
+
+
+
 export const TransactionsControllerUpdateBody = zod.object({
-  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']).optional()
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "merchant": zod.string().nullish(),
+  "amount": zod.number().gt(transactionsControllerUpdateBodyAmountExclusiveMin).max(transactionsControllerUpdateBodyAmountMax),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "categoryId": zod.uuid().nullish().describe('Null leaves it to the category rules. Omit it when editing to keep it.'),
+  "currency": zod.string().nullish().describe('ISO 4217 code. Ignored for imported transactions.')
 })
 
-export const TransactionsControllerUpdateResponse = zod.unknown()
+export const TransactionsControllerUpdateResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 
 export const TransactionsControllerRemoveParams = zod.object({
   "id": zod.string()
 })
 
-export const TransactionsControllerRemoveResponse = zod.unknown()
+export const TransactionsControllerRemoveResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "importId": zod.uuid().nullable(),
+  "categoryId": zod.uuid().nullable().describe('Chosen by the user. Null leaves it to the category rules.'),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 

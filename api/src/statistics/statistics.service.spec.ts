@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StatisticsService } from './statistics.service';
 
@@ -21,7 +22,7 @@ function mockModel() {
 describe('StatisticsService', () => {
   let service: StatisticsService;
   const Transaction = mockModel();
-  const Category = mockModel();
+  const categoriesService = { loadMatcher: jest.fn() };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -32,12 +33,13 @@ describe('StatisticsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         StatisticsService,
+        { provide: CategoriesService, useValue: categoriesService },
         {
           provide: PrismaService,
           useValue: {
             client: {
               orm: {
-                public: { Transaction, Category },
+                public: { Transaction },
               },
             },
           },
@@ -69,23 +71,26 @@ describe('StatisticsService', () => {
   });
 
   it('groups expenses by category', async () => {
-    Transaction.aggregate.mockResolvedValue([
-      { categoryId: 'cat-groceries', amount: '450.0000' },
-      { categoryId: 'cat-shopping', amount: '310.0000' },
-      { categoryId: 'cat-restaurants', amount: '220.0000' },
-    ]);
-    Category.all.mockResolvedValue([
-      { id: 'cat-groceries', name: 'GROCERIES' },
-      { id: 'cat-restaurants', name: 'RESTAURANTS' },
-      { id: 'cat-shopping', name: 'SHOPPING' },
+    const categories: Record<string, string> = {
+      Lidl: 'GROCERIES',
+      Zara: 'SHOPPING',
+    };
+    categoriesService.loadMatcher.mockResolvedValue(
+      (description: string) => categories[description] ?? 'OTHER',
+    );
+    Transaction.all.mockResolvedValue([
+      { description: 'Unknown', amount: '5.0000' },
+      { description: 'Lidl', amount: '400.0000' },
+      { description: 'Zara', amount: '310.0000' },
+      { description: 'Lidl', amount: '50.0000' },
     ]);
 
     await expect(service.byCategory(userId)).resolves.toEqual([
       { category: 'GROCERIES', amount: 450 },
       { category: 'SHOPPING', amount: 310 },
-      { category: 'RESTAURANTS', amount: 220 },
+      { category: 'OTHER', amount: 5 },
     ]);
-    expect(Category.where).toHaveBeenCalledWith({ userId });
+    expect(categoriesService.loadMatcher).toHaveBeenCalledWith(userId);
   });
 
   it('groups income and expenses by month', async () => {

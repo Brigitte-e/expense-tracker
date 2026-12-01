@@ -5,18 +5,26 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
-import type { TransactionsControllerFindAllCategory } from './transactionsControllerFindAllCategory';
 import type { TransactionsControllerFindAllType } from './transactionsControllerFindAllType';
 
 export type TransactionsControllerFindAllParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * @minimum 1
+   * @maximum 1000000
+   */
+  page?: number;
   search?: string;
   /** @minimum 0 */
   maxAmount?: number;
   /** @minimum 0 */
   minAmount?: number;
-  accountId?: string;
   to?: string;
   from?: string;
   type?: TransactionsControllerFindAllType;
-  category?: TransactionsControllerFindAllCategory;
+  category?: string;
 };
