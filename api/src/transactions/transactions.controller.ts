@@ -8,20 +8,25 @@ import {
   Patch,
   Query,
 } from '@nestjs/common';
-import { ApiBody, ApiQuery } from '@nestjs/swagger';
+import { ApiBody, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { CATEGORIES } from '../categories/category-rules';
 import type {
   Transaction,
   TransactionFilters,
+  TransactionPage,
   UpdateTransactionDto,
 } from './interfaces/transaction.interface';
 import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
   TRANSACTION_TYPES,
   UpdateTransactionBody,
 } from './interfaces/transaction.interface';
 import { ParseTransactionFiltersPipe } from './parse-transaction-filters.pipe';
+import { TransactionPageDto } from './transaction.dto';
 import { TransactionsService } from './transactions.service';
 
 @Controller('transactions')
@@ -45,14 +50,35 @@ export class TransactionsController {
     example: '2026-01-31',
     required: false,
   })
-  @ApiQuery({ name: 'accountId', type: String, format: 'uuid', required: false })
+  @ApiQuery({
+    name: 'accountId',
+    type: String,
+    format: 'uuid',
+    required: false,
+  })
   @ApiQuery({ name: 'minAmount', type: Number, minimum: 0, required: false })
   @ApiQuery({ name: 'maxAmount', type: Number, minimum: 0, required: false })
   @ApiQuery({ name: 'search', type: String, required: false })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    schema: { type: 'integer', minimum: 1, maximum: MAX_PAGE, default: 1 },
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    schema: {
+      type: 'integer',
+      minimum: 1,
+      maximum: MAX_PAGE_SIZE,
+      default: DEFAULT_PAGE_SIZE,
+    },
+  })
+  @ApiOkResponse({ type: TransactionPageDto })
   findAll(
     @CurrentUser() user: AuthUser,
     @Query(ParseTransactionFiltersPipe) filters: TransactionFilters,
-  ): Promise<Transaction[]> {
+  ): Promise<TransactionPage> {
     return this.transactionsService.findAll(user.id, filters);
   }
 

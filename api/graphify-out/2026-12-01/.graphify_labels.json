@@ -1,0 +1,19 @@
+{
+  "0": "Categorization & Transaction API",
+  "3": "Bank Statement Parsers",
+  "4": "Nest Module Wiring",
+  "5": "Imports Controller & Upload",
+  "6": "Category Rules Management",
+  "8": "TypeScript Config",
+  "10": "Statement Import Pipeline",
+  "12": "Runtime Dependencies",
+  "17": "pnpm Scripts",
+  "19": "Project Guide & Docs",
+  "22": "Prisma Config & Environment",
+  "23": "Runbook & Failure Modes",
+  "24": "Engineering Standards & Ownership",
+  "25": "Jest Config",
+  "27": "Git Workflow",
+  "28": "Nest CLI Config",
+  "31": "Oxlint Config"
+}

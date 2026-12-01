@@ -1,7 +1,5 @@
 {
   "0": "Categorization & Transaction API",
-  "1": "Auth & Users",
-  "2": "Accounts & Controller Tests",
   "3": "Bank Statement Parsers",
   "4": "Nest Module Wiring",
   "5": "Imports Controller & Upload",

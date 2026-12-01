@@ -41,15 +41,19 @@ describe('TransactionsController', () => {
   });
 
   it('lists transactions', async () => {
-    transactionsService.findAll.mockResolvedValue([transaction]);
-    await expect(controller.findAll(user, {})).resolves.toEqual([
-      transaction,
-    ]);
+    const page = { items: [transaction], total: 1, page: 1, pageSize: 20 };
+    transactionsService.findAll.mockResolvedValue(page);
+    await expect(controller.findAll(user, {})).resolves.toEqual(page);
     expect(transactionsService.findAll).toHaveBeenCalledWith(user.id, {});
   });
 
   it('forwards query filters', async () => {
-    transactionsService.findAll.mockResolvedValue([]);
+    transactionsService.findAll.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    });
     await controller.findAll(user, {
       category: 'GROCERIES',
       type: 'EXPENSE',

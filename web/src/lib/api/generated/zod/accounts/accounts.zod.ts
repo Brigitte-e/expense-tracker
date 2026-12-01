@@ -8,5 +8,12 @@
 import * as zod from 'zod';
 
 
-export const AccountsControllerFindAllResponse = zod.unknown()
+export const AccountsControllerFindAllResponseItem = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "bank": zod.enum(['REVOLUT', 'MONOBANK', 'PRIVAT']),
+  "currency": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+export const AccountsControllerFindAllResponse = zod.array(AccountsControllerFindAllResponseItem)
 

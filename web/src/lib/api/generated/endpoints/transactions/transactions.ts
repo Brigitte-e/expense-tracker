@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  TransactionPageDto,
   TransactionsControllerFindAllParams,
   UpdateTransactionBody
 } from '../../model';
@@ -87,9 +88,9 @@ export const getTransactionsControllerFindAllUrl = (params?: TransactionsControl
   return stringifiedParams.length > 0 ? `/transactions?${stringifiedParams}` : `/transactions`
 }
 
-export const transactionsControllerFindAll = async (params?: TransactionsControllerFindAllParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const transactionsControllerFindAll = async (params?: TransactionsControllerFindAllParams, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionPageDto> => {
 
-  return apiFetch<void>(getTransactionsControllerFindAllUrl(params),
+  return apiFetch<TransactionPageDto>(getTransactionsControllerFindAllUrl(params),
   {
     ...options,
     method: 'GET'

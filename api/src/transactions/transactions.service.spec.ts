@@ -18,6 +18,9 @@ function mockModel() {
     update: jest.fn(),
     delete: jest.fn(),
     groupBy: jest.fn(),
+    limit: jest.fn(),
+    offset: jest.fn(),
+    aggregate: jest.fn(),
   };
   model.where.mockReturnValue(model);
   model.include.mockReturnValue(model);
@@ -51,6 +54,9 @@ describe('TransactionsService', () => {
     Transaction.include.mockReturnValue(Transaction);
     Transaction.orderBy.mockReturnValue(Transaction);
     Transaction.select.mockReturnValue(Transaction);
+    Transaction.limit.mockReturnValue(Transaction);
+    Transaction.offset.mockReturnValue(Transaction);
+    Transaction.aggregate.mockResolvedValue({ total: 0 });
     Category.where.mockReturnValue(Category);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -75,21 +81,28 @@ describe('TransactionsService', () => {
   it('maps listed transactions to API responses', async () => {
     Transaction.all.mockResolvedValue([row]);
 
-    await expect(service.findAll(userId)).resolves.toEqual([
-      {
-        id: row.id,
-        date: row.date,
-        description: 'Amazon',
-        merchant: null,
-        amount: 12.99,
-        currency: 'EUR',
-        type: 'EXPENSE',
-        category: 'SHOPPING',
-        accountId: row.accountId,
-        importId: null,
-        createdAt: row.createdAt,
-      },
-    ]);
+    Transaction.aggregate.mockResolvedValue({ total: 1 });
+
+    await expect(service.findAll(userId)).resolves.toEqual({
+      items: [
+        {
+          id: row.id,
+          date: row.date,
+          description: 'Amazon',
+          merchant: null,
+          amount: 12.99,
+          currency: 'EUR',
+          type: 'EXPENSE',
+          category: 'SHOPPING',
+          accountId: row.accountId,
+          importId: null,
+          createdAt: row.createdAt,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
     expect(Transaction.where).toHaveBeenCalledWith({ userId });
   });
 
@@ -131,7 +144,7 @@ describe('TransactionsService', () => {
     Category.first.mockResolvedValue(null);
     await expect(
       service.findAll(userId, { category: 'GROCERIES' }),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
     expect(Transaction.all).not.toHaveBeenCalled();
   });
 
@@ -158,31 +171,30 @@ describe('TransactionsService', () => {
     expect(amount.lte).toHaveBeenCalledWith('50.0000');
   });
 
-  it('searches description and merchant case-insensitively', async () => {
-    Transaction.all.mockResolvedValue([
-      row,
-      {
-        ...row,
-        id: 'lidl-1',
-        description: 'LIDL BARCELONA',
-        category: { name: 'GROCERIES' },
-      },
-      {
-        ...row,
-        id: 'merchant-1',
-        description: 'Card payment',
-        merchant: 'Lidl Online',
-        category: { name: 'GROCERIES' },
-      },
-    ]);
+  it('searches description and merchant, escaping LIKE wildcards', async () => {
+    Transaction.all.mockResolvedValue([]);
+    const description = { ilike: jest.fn(() => ({})) };
+    const merchant = { ilike: jest.fn(() => ({})) };
+    Transaction.where.mockImplementation((arg: unknown) => {
+      if (typeof arg === 'function') arg({ description, merchant });
+      return Transaction;
+    });
 
-    await expect(service.findAll(userId, { search: 'lidl' })).resolves.toEqual([
-      expect.objectContaining({ id: 'lidl-1', description: 'LIDL BARCELONA' }),
-      expect.objectContaining({
-        id: 'merchant-1',
-        merchant: 'Lidl Online',
-      }),
-    ]);
+    await service.findAll(userId, { search: '50%_a\\b' });
+
+    expect(description.ilike).toHaveBeenCalledWith('%50\\%\\_a\\\\b%');
+    expect(merchant.ilike).toHaveBeenCalledWith('%50\\%\\_a\\\\b%');
+  });
+
+  it('returns the requested page and the total across pages', async () => {
+    Transaction.all.mockResolvedValue([row]);
+    Transaction.aggregate.mockResolvedValue({ total: 41 });
+
+    await expect(
+      service.findAll(userId, { page: 3, pageSize: 20 }),
+    ).resolves.toMatchObject({ total: 41, page: 3, pageSize: 20 });
+    expect(Transaction.limit).toHaveBeenCalledWith(20);
+    expect(Transaction.offset).toHaveBeenCalledWith(40);
   });
 
   it('throws when a transaction is missing', async () => {

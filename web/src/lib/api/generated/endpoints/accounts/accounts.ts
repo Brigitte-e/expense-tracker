@@ -20,6 +20,10 @@ import type {
   UseQueryResult
 } from '@tanstack/react-query';
 
+import type {
+  AccountDto
+} from '../../model';
+
 import { apiFetch } from '../../../fetcher';
 import type { ErrorType } from '../../../fetcher';
 
@@ -51,9 +55,9 @@ export const getAccountsControllerFindAllUrl = () => {
   return `/accounts`
 }
 
-export const accountsControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const accountsControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AccountDto[]> => {
 
-  return apiFetch<void>(getAccountsControllerFindAllUrl(),
+  return apiFetch<AccountDto[]>(getAccountsControllerFindAllUrl(),
   {
     ...options,
     method: 'GET'

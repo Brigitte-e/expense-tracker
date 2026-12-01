@@ -16,6 +16,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ImportResultDto,
   ImportStatementBody
 } from '../../model';
 
@@ -35,13 +36,13 @@ export const getImportsControllerImportStatementUrl = () => {
   return `/imports`
 }
 
-export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResultDto> => {
     const formData = new FormData();
 formData.append(`file`, importStatementBody.file);
 formData.append(`bank`, importStatementBody.bank);
 formData.append(`accountId`, importStatementBody.accountId);
 
-  return apiFetch<void>(getImportsControllerImportStatementUrl(),
+  return apiFetch<ImportResultDto>(getImportsControllerImportStatementUrl(),
   {
     ...options,
     method: 'POST'

@@ -8,6 +8,14 @@
 import * as zod from 'zod';
 
 
+export const transactionsControllerFindAllQueryPageSizeDefault = 20;
+export const transactionsControllerFindAllQueryPageSizeMin = 1;
+export const transactionsControllerFindAllQueryPageSizeMax = 100;
+
+export const transactionsControllerFindAllQueryPageDefault = 1;
+export const transactionsControllerFindAllQueryPageMin = 1;
+export const transactionsControllerFindAllQueryPageMax = 1000000;
+
 export const transactionsControllerFindAllQueryMaxAmountMin = 0;
 
 export const transactionsControllerFindAllQueryMinAmountMin = 0;
@@ -15,6 +23,8 @@ export const transactionsControllerFindAllQueryMinAmountMin = 0;
 
 
 export const TransactionsControllerFindAllQueryParams = zod.object({
+  "pageSize": zod.int().min(transactionsControllerFindAllQueryPageSizeMin).max(transactionsControllerFindAllQueryPageSizeMax).default(transactionsControllerFindAllQueryPageSizeDefault),
+  "page": zod.int().min(transactionsControllerFindAllQueryPageMin).max(transactionsControllerFindAllQueryPageMax).default(transactionsControllerFindAllQueryPageDefault),
   "search": zod.string().optional(),
   "maxAmount": zod.number().min(transactionsControllerFindAllQueryMaxAmountMin).optional(),
   "minAmount": zod.number().min(transactionsControllerFindAllQueryMinAmountMin).optional(),
@@ -25,7 +35,24 @@ export const TransactionsControllerFindAllQueryParams = zod.object({
   "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']).optional()
 })
 
-export const TransactionsControllerFindAllResponse = zod.unknown()
+export const TransactionsControllerFindAllResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "category": zod.enum(['GROCERIES', 'RESTAURANTS', 'TRANSPORT', 'SHOPPING', 'ENTERTAINMENT', 'HEALTH', 'HOUSING', 'SUBSCRIPTIONS', 'SALARY', 'TRANSFER', 'OTHER']),
+  "accountId": zod.uuid(),
+  "importId": zod.uuid().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "total": zod.int().describe('Matching transactions across all pages'),
+  "page": zod.int(),
+  "pageSize": zod.int()
+})
 
 export const TransactionsControllerFindOneParams = zod.object({
   "id": zod.string()

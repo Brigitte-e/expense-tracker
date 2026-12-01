@@ -11,9 +11,15 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiProperty } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiProperty,
+} from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { ImportResultDto } from './import.dto';
 import { ImportsService, type ImportResult } from './imports.service';
 import { ParseBankPipe } from './parse-bank.pipe';
 import {
@@ -51,6 +57,7 @@ export class ImportsController {
   )
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: ImportStatementBody })
+  @ApiCreatedResponse({ type: ImportResultDto })
   importStatement(
     @CurrentUser() user: AuthUser,
     @UploadedFile(

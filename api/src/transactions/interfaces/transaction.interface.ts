@@ -40,6 +40,19 @@ export class UpdateTransactionBody implements UpdateTransactionDto {
   category?: string;
 }
 
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
+// Keeps the SQL offset well within range.
+export const MAX_PAGE = 1_000_000;
+
+export interface TransactionPage {
+  items: Transaction[];
+  /** Matching transactions across all pages. */
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface TransactionFilters {
   category?: Category;
   type?: TransactionType;
@@ -49,5 +62,8 @@ export interface TransactionFilters {
   minAmount?: number;
   maxAmount?: number;
   search?: string;
+  /** 1-based. Defaults to 1. */
+  page?: number;
+  /** Defaults to DEFAULT_PAGE_SIZE. */
+  pageSize?: number;
 }
-

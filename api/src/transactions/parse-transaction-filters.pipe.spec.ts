@@ -34,6 +34,12 @@ describe('parseTransactionFilters', () => {
     expect(parseTransactionFilters({ category: '', search: '  ' })).toEqual({});
   });
 
+  it('rejects a NUL character in search', () => {
+    expect(() => parseTransactionFilters({ search: 'a\0b' })).toThrow(
+      BadRequestException,
+    );
+  });
+
   it('rejects an unknown category', () => {
     expect(() => parseTransactionFilters({ category: 'FOOD' })).toThrow(
       BadRequestException,
@@ -62,6 +68,28 @@ describe('parseTransactionFilters', () => {
     expect(() =>
       parseTransactionFilters({ minAmount: '50', maxAmount: '10' }),
     ).toThrow(BadRequestException);
+  });
+});
+
+describe('pagination', () => {
+  it('parses page and pageSize', () => {
+    expect(parseTransactionFilters({ page: '3', pageSize: '50' })).toEqual({
+      page: 3,
+      pageSize: 50,
+    });
+  });
+
+  it.each([
+    { page: '0' },
+    { page: '-1' },
+    { page: '1.5' },
+    { page: '1e3' },
+    { page: '1000001' },
+    { pageSize: '0' },
+    { pageSize: '101' },
+    { pageSize: 'all' },
+  ])('rejects %j', (query) => {
+    expect(() => parseTransactionFilters(query)).toThrow(BadRequestException);
   });
 });
 

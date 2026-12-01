@@ -3,14 +3,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
 import { CategorizedTransaction } from '../imports/types/categorized-transaction';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   Transaction,
   TransactionFilters,
+  TransactionPage,
   UpdateTransactionDto,
 } from './interfaces/transaction.interface';
+import { DEFAULT_PAGE_SIZE } from './interfaces/transaction.interface';
 import {
   startOfNextUtcDay,
   startOfUtcDay,
@@ -52,27 +55,34 @@ export class TransactionsService {
   async findAll(
     userId: string,
     filters: TransactionFilters = {},
-  ): Promise<Transaction[]> {
+  ): Promise<TransactionPage> {
+    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = filters;
+
     const query = await this.filteredQuery(userId, filters);
     if (!query) {
-      return [];
+      return { items: [], total: 0, page, pageSize };
     }
 
-    const rows = await query
-      .orderBy((transaction) => transaction.date.desc())
-      .all();
+    const [rows, { total }] = await Promise.all([
+      query
+        .include('category')
+        // The id breaks ties, so rows can't repeat or go missing across pages.
+        .orderBy([
+          (transaction) => transaction.date.desc(),
+          (transaction) => transaction.id.desc(),
+        ])
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .all(),
+      query.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
 
-    const transactions = rows.map((row) => this.toResponse(row));
-    if (!filters.search) {
-      return transactions;
-    }
-
-    const search = filters.search.toLowerCase();
-    return transactions.filter(
-      (transaction) =>
-        transaction.description.toLowerCase().includes(search) ||
-        transaction.merchant?.toLowerCase().includes(search),
-    );
+    return {
+      items: rows.map((row) => this.toResponse(row)),
+      total: Number(total),
+      page,
+      pageSize,
+    };
   }
 
   async findOne(userId: string, id: string): Promise<Transaction> {
@@ -203,7 +213,7 @@ export class TransactionsService {
   private async filteredQuery(userId: string, filters: TransactionFilters) {
     let query = this.prisma.client.orm.public.Transaction.where({
       userId,
-    }).include('category');
+    });
 
     if (filters.category) {
       const category = await this.prisma.client.orm.public.Category.where({
@@ -244,6 +254,16 @@ export class TransactionsService {
     if (filters.maxAmount !== undefined) {
       const maxAmount = toNumericAmount(filters.maxAmount);
       query = query.where((transaction) => transaction.amount.lte(maxAmount));
+    }
+
+    if (filters.search) {
+      const pattern = `%${escapeLike(filters.search)}%`;
+      query = query.where((transaction) =>
+        or(
+          transaction.description.ilike(pattern),
+          transaction.merchant.ilike(pattern),
+        ),
+      );
     }
 
     return query;
@@ -294,6 +314,11 @@ export class TransactionsService {
 
 function toNumericAmount(amount: number): Numeric<19, 4> {
   return amount.toFixed(4) as Numeric<19, 4>;
+}
+
+// % and _ are wildcards in LIKE; match them literally.
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 function isUniqueViolation(error: unknown): boolean {

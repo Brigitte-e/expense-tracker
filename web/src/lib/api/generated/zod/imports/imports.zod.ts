@@ -14,5 +14,13 @@ export const ImportsControllerImportStatementBody = zod.object({
   "accountId": zod.uuid()
 })
 
-export const ImportsControllerImportStatementResponse = zod.void()
+export const ImportsControllerImportStatementResponse = zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "bank": zod.enum(['REVOLUT', 'MONOBANK', 'PRIVAT']),
+  "status": zod.enum(['COMPLETED']),
+  "imported": zod.int().describe('New transactions added'),
+  "skipped": zod.int().describe('Transactions skipped as duplicates'),
+  "total": zod.int()
+})
 

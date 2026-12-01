@@ -9,6 +9,16 @@ import type { TransactionsControllerFindAllCategory } from './transactionsContro
 import type { TransactionsControllerFindAllType } from './transactionsControllerFindAllType';
 
 export type TransactionsControllerFindAllParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * @minimum 1
+   * @maximum 1000000
+   */
+  page?: number;
   search?: string;
   /** @minimum 0 */
   maxAmount?: number;

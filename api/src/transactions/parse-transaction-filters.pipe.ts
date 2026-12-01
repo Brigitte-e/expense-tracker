@@ -3,6 +3,8 @@ import { CATEGORIES, isCategory } from '../categories/category-rules';
 import type { TransactionFilters } from './interfaces/transaction.interface';
 import {
   isTransactionType,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
   TRANSACTION_TYPES,
 } from './interfaces/transaction.interface';
 
@@ -89,7 +91,25 @@ export function parseTransactionFilters(
 
   const search = readString(query.search);
   if (search !== undefined) {
+    // Postgres text can't hold NUL, so the query would fail.
+    if (search.includes('\0')) {
+      throw new BadRequestException('search contains an invalid character');
+    }
     filters.search = search;
+  }
+
+  const page = readPositiveInteger(query.page, 'page', MAX_PAGE);
+  if (page !== undefined) {
+    filters.page = page;
+  }
+
+  const pageSize = readPositiveInteger(
+    query.pageSize,
+    'pageSize',
+    MAX_PAGE_SIZE,
+  );
+  if (pageSize !== undefined) {
+    filters.pageSize = pageSize;
   }
 
   return filters;
@@ -130,6 +150,26 @@ function readNumber(value: unknown, name: string): number | undefined {
   }
 
   return amount;
+}
+
+function readPositiveInteger(
+  value: unknown,
+  name: string,
+  max: number,
+): number | undefined {
+  const raw = readString(value);
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  const parsed = Number(raw);
+  if (!/^\d+$/.test(raw) || parsed < 1 || parsed > max) {
+    throw new BadRequestException(
+      `${name} must be an integer between 1 and ${max}`,
+    );
+  }
+
+  return parsed;
 }
 
 function parseDateOnly(value: string, name: string): string {
