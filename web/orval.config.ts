@@ -12,9 +12,12 @@ export default defineConfig({
       mode: 'tags-split',
       target: 'src/lib/api/generated/endpoints',
       schemas: 'src/lib/api/generated/model',
-      client: 'fetch',
+      client: 'react-query',
+      httpClient: 'fetch',
       clean: true,
       override: {
+        // Hooks resolve to the body itself; errors throw ApiError (fetcher.ts).
+        fetch: { includeHttpResponseReturnType: false },
         mutator: {
           path: 'src/lib/api/fetcher.ts',
           name: 'apiFetch',

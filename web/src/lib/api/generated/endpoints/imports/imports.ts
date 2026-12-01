@@ -5,23 +5,27 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
+import {
+  useMutation
+} from '@tanstack/react-query';
+import type {
+  MutationFunction,
+  QueryClient,
+  UseMutationOptions,
+  UseMutationResult
+} from '@tanstack/react-query';
+
 import type {
   ImportStatementBody
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
+import type { ErrorType } from '../../../fetcher';
 
-export type importsControllerImportStatementResponse201 = {
-  data: void
-  status: 201
-}
 
-export type importsControllerImportStatementResponseSuccess = (importsControllerImportStatementResponse201) & {
-  headers: Headers;
-};
-;
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-export type importsControllerImportStatementResponse = (importsControllerImportStatementResponseSuccess)
+
 
 export const getImportsControllerImportStatementUrl = () => {
 
@@ -31,13 +35,13 @@ export const getImportsControllerImportStatementUrl = () => {
   return `/imports`
 }
 
-export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<importsControllerImportStatementResponse> => {
+export const importsControllerImportStatement = async (importStatementBody: ImportStatementBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
     const formData = new FormData();
 formData.append(`file`, importStatementBody.file);
 formData.append(`bank`, importStatementBody.bank);
 formData.append(`accountId`, importStatementBody.accountId);
 
-  return apiFetch<importsControllerImportStatementResponse>(getImportsControllerImportStatementUrl(),
+  return apiFetch<void>(getImportsControllerImportStatementUrl(),
   {
     ...options,
     method: 'POST'
@@ -47,3 +51,50 @@ formData.append(`accountId`, importStatementBody.accountId);
 );}
 
 
+
+
+
+export const getImportsControllerImportStatementMutationKey = () => ['importsControllerImportStatement'] as const;
+
+export const getImportsControllerImportStatementMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importsControllerImportStatement>>, TError,ImportsControllerImportStatementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importsControllerImportStatement>>, TError,ImportsControllerImportStatementMutationVariables, TContext> => {
+
+const mutationKey = getImportsControllerImportStatementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importsControllerImportStatement>>, ImportsControllerImportStatementMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importsControllerImportStatement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportsControllerImportStatementMutationResult = NonNullable<Awaited<ReturnType<typeof importsControllerImportStatement>>>
+    export type ImportsControllerImportStatementMutationBody = ImportStatementBody
+    export type ImportsControllerImportStatementMutationError = ErrorType<unknown>
+    export type ImportsControllerImportStatementMutationVariables = {data: ImportStatementBody}
+
+    export const useImportsControllerImportStatement = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importsControllerImportStatement>>, TError,ImportsControllerImportStatementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importsControllerImportStatement>>,
+        TError,
+        ImportsControllerImportStatementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportsControllerImportStatementMutationOptions(options), queryClient);
+    }

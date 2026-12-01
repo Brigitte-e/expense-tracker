@@ -5,11 +5,35 @@
  * HTTP API for tracking expenses
  * OpenAPI spec version: 0.0.1
  */
+import {
+  useMutation,
+  useQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   CreateCategoryRuleBody
 } from '../../model';
 
 import { apiFetch } from '../../../fetcher';
+import type { ErrorType } from '../../../fetcher';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
@@ -31,17 +55,21 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
-export type categoryRulesControllerFindAllResponse200 = {
-  data: void
-  status: 200
-}
 
-export type categoryRulesControllerFindAllResponseSuccess = (categoryRulesControllerFindAllResponse200) & {
-  headers: Headers;
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
 };
-;
-
-export type categoryRulesControllerFindAllResponse = (categoryRulesControllerFindAllResponseSuccess)
 
 export const getCategoryRulesControllerFindAllUrl = () => {
 
@@ -51,9 +79,9 @@ export const getCategoryRulesControllerFindAllUrl = () => {
   return `/category-rules`
 }
 
-export const categoryRulesControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<categoryRulesControllerFindAllResponse> => {
+export const categoryRulesControllerFindAll = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<categoryRulesControllerFindAllResponse>(getCategoryRulesControllerFindAllUrl(),
+  return apiFetch<void>(getCategoryRulesControllerFindAllUrl(),
   {
     ...options,
     method: 'GET'
@@ -63,17 +91,78 @@ export const categoryRulesControllerFindAll = async ( options?: Parameters<typeo
 );}
 
 
-export type categoryRulesControllerCreateResponse201 = {
-  data: void
-  status: 201
+
+
+
+export const getCategoryRulesControllerFindAllQueryKey = () => {
+    return [
+    `/category-rules`
+    ] as const;
+    }
+
+
+export const getCategoryRulesControllerFindAllQueryOptions = <TData = Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCategoryRulesControllerFindAllQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>> = ({ signal }) => categoryRulesControllerFindAll({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type categoryRulesControllerCreateResponseSuccess = (categoryRulesControllerCreateResponse201) & {
-  headers: Headers;
-};
-;
+export type CategoryRulesControllerFindAllQueryResult = NonNullable<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>>
+export type CategoryRulesControllerFindAllQueryError = ErrorType<unknown>
 
-export type categoryRulesControllerCreateResponse = (categoryRulesControllerCreateResponseSuccess)
+
+export function useCategoryRulesControllerFindAll<TData = Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof categoryRulesControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof categoryRulesControllerFindAll>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCategoryRulesControllerFindAll<TData = Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof categoryRulesControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof categoryRulesControllerFindAll>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCategoryRulesControllerFindAll<TData = Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCategoryRulesControllerFindAll<TData = Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof categoryRulesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCategoryRulesControllerFindAllQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getCategoryRulesControllerCreateUrl = () => {
 
@@ -83,9 +172,9 @@ export const getCategoryRulesControllerCreateUrl = () => {
   return `/category-rules`
 }
 
-export const categoryRulesControllerCreate = async (createCategoryRuleBody: CreateCategoryRuleBody, options?: Parameters<typeof apiFetch>[1]): Promise<categoryRulesControllerCreateResponse> => {
+export const categoryRulesControllerCreate = async (createCategoryRuleBody: CreateCategoryRuleBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<categoryRulesControllerCreateResponse>(getCategoryRulesControllerCreateUrl(),
+  return apiFetch<void>(getCategoryRulesControllerCreateUrl(),
   {
     ...options,
     method: 'POST',
@@ -95,19 +184,54 @@ export const categoryRulesControllerCreate = async (createCategoryRuleBody: Crea
 );}
 
 
-export type categoryRulesControllerRemoveResponse200 = {
-  data: void
-  status: 200
-}
 
-export type categoryRulesControllerRemoveResponseSuccess = (categoryRulesControllerRemoveResponse200) & {
-  headers: Headers;
-};
-;
 
-export type categoryRulesControllerRemoveResponse = (categoryRulesControllerRemoveResponseSuccess)
 
-export const getCategoryRulesControllerRemoveUrl = (id: string,) => {
+export const getCategoryRulesControllerCreateMutationKey = () => ['categoryRulesControllerCreate'] as const;
+
+export const getCategoryRulesControllerCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerCreate>>, TError,CategoryRulesControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerCreate>>, TError,CategoryRulesControllerCreateMutationVariables, TContext> => {
+
+const mutationKey = getCategoryRulesControllerCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof categoryRulesControllerCreate>>, CategoryRulesControllerCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  categoryRulesControllerCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CategoryRulesControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof categoryRulesControllerCreate>>>
+    export type CategoryRulesControllerCreateMutationBody = CreateCategoryRuleBody
+    export type CategoryRulesControllerCreateMutationError = ErrorType<unknown>
+    export type CategoryRulesControllerCreateMutationVariables = {data: CreateCategoryRuleBody}
+
+    export const useCategoryRulesControllerCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerCreate>>, TError,CategoryRulesControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof categoryRulesControllerCreate>>,
+        TError,
+        CategoryRulesControllerCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCategoryRulesControllerCreateMutationOptions(options), queryClient);
+    }
+    export const getCategoryRulesControllerRemoveUrl = (id: string,) => {
 
 
 
@@ -115,9 +239,9 @@ export const getCategoryRulesControllerRemoveUrl = (id: string,) => {
   return `/category-rules/${id}`
 }
 
-export const categoryRulesControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<categoryRulesControllerRemoveResponse> => {
+export const categoryRulesControllerRemove = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<categoryRulesControllerRemoveResponse>(getCategoryRulesControllerRemoveUrl(id),
+  return apiFetch<void>(getCategoryRulesControllerRemoveUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -127,3 +251,50 @@ export const categoryRulesControllerRemove = async (id: string, options?: Parame
 );}
 
 
+
+
+
+export const getCategoryRulesControllerRemoveMutationKey = () => ['categoryRulesControllerRemove'] as const;
+
+export const getCategoryRulesControllerRemoveMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerRemove>>, TError,CategoryRulesControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerRemove>>, TError,CategoryRulesControllerRemoveMutationVariables, TContext> => {
+
+const mutationKey = getCategoryRulesControllerRemoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof categoryRulesControllerRemove>>, CategoryRulesControllerRemoveMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  categoryRulesControllerRemove(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CategoryRulesControllerRemoveMutationResult = NonNullable<Awaited<ReturnType<typeof categoryRulesControllerRemove>>>
+
+    export type CategoryRulesControllerRemoveMutationError = ErrorType<unknown>
+    export type CategoryRulesControllerRemoveMutationVariables = {id: string}
+
+    export const useCategoryRulesControllerRemove = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof categoryRulesControllerRemove>>, TError,CategoryRulesControllerRemoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof categoryRulesControllerRemove>>,
+        TError,
+        CategoryRulesControllerRemoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCategoryRulesControllerRemoveMutationOptions(options), queryClient);
+    }

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/auth/constants';
 
-// Optimistic check only. getCurrentUser() does the real one against the API.
+// Optimistic check only. The API verifies the token on every request.
 export function proxy(request: NextRequest) {
   if (!request.cookies.has(SESSION_COOKIE)) {
     return NextResponse.redirect(new URL('/auth/login', request.url));

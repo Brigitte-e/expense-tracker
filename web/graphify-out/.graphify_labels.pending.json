@@ -1,0 +1,19 @@
+{
+  "0": "package.json",
+  "1": "auth.zod.ts",
+  "2": "apiFetch",
+  "3": "transactions.ts",
+  "4": "next",
+  "5": "category-rules.ts",
+  "6": "auth.ts",
+  "7": "statistics.ts",
+  "8": "model/index.ts",
+  "9": "compilerOptions",
+  "10": "auth-form.tsx",
+  "11": "providers.tsx",
+  "12": "CLAUDE.md",
+  "13": "allowBuilds",
+  "14": "AGENTS.md",
+  "15": "README.md",
+  "16": "auth/layout.tsx"
+}

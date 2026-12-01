@@ -1,119 +1,128 @@
 'use client';
 
+import { useForm } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useActionState, useId } from 'react';
-import type { AuthFormState } from '@/lib/auth/actions';
+import { useRouter } from 'next/navigation';
+import { TextField } from '@/components/text-field';
+import type { ApiError } from '@/lib/api/fetcher';
+import {
+  useAuthControllerLogin,
+  useAuthControllerRegister,
+} from '@/lib/api/generated/endpoints/auth/auth';
+import { credentialsSchema } from '@/lib/auth/schema';
 
-type Props = {
-  action: (state: AuthFormState, formData: FormData) => Promise<AuthFormState>;
-  submitLabel: string;
-  pendingLabel: string;
-  passwordAutoComplete: 'current-password' | 'new-password';
-  footer: { text: string; linkLabel: string; href: string };
-};
+const COPY = {
+  login: {
+    submit: 'Sign in',
+    pending: 'Signing in…',
+    footer: 'No account yet?',
+    link: 'Create one',
+    href: '/auth/register',
+  },
+  register: {
+    submit: 'Create account',
+    pending: 'Creating account…',
+    footer: 'Already have an account?',
+    link: 'Sign in',
+    href: '/auth/login',
+  },
+} as const;
 
-export function AuthForm({
-  action,
-  submitLabel,
-  pendingLabel,
-  passwordAutoComplete,
-  footer,
-}: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+  const copy = COPY[mode];
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const login = useAuthControllerLogin();
+  const register = useAuthControllerRegister();
+  const mutation = mode === 'login' ? login : register;
+
+  const form = useForm({
+    defaultValues: { email: '', password: '' },
+    validators: { onSubmit: credentialsSchema },
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        await mutation.mutateAsync({ data: credentialsSchema.parse(value) });
+      } catch {
+        return; // Shown through mutation.error.
+      }
+      // Next keeps this page mounted but hidden: don't keep the password.
+      formApi.reset();
+      queryClient.clear();
+      router.replace('/dashboard');
+    },
+  });
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
-      <Field
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="email"
-        defaultValue={state.email}
-        errors={state.fieldErrors?.email}
-      />
-      <Field
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete={passwordAutoComplete}
-        errors={state.fieldErrors?.password}
-        hint={
-          passwordAutoComplete === 'new-password'
-            ? '8 to 72 characters'
-            : undefined
-        }
-      />
+    <form
+      method="post"
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.Field name="email">
+        {(field) => (
+          <TextField
+            field={field}
+            label="Email"
+            type="email"
+            required
+            autoComplete="email"
+          />
+        )}
+      </form.Field>
+      <form.Field name="password">
+        {(field) => (
+          <TextField
+            field={field}
+            label="Password"
+            type="password"
+            required
+            autoComplete={
+              mode === 'login' ? 'current-password' : 'new-password'
+            }
+            hint={mode === 'register' ? '8 to 72 characters' : undefined}
+          />
+        )}
+      </form.Field>
 
-      {state.error && (
+      {mutation.error && (
         <p
           role="alert"
           className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
         >
-          {state.error}
+          {errorText(mutation.error)}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="mt-2 rounded-md bg-foreground px-4 py-2 font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
-        {pending ? pendingLabel : submitLabel}
-      </button>
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(isSubmitting) => (
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-2 rounded-md bg-foreground px-4 py-2 font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
+          >
+            {isSubmitting ? copy.pending : copy.submit}
+          </button>
+        )}
+      </form.Subscribe>
 
       <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-        {footer.text}{' '}
-        <Link href={footer.href} className="font-medium underline">
-          {footer.linkLabel}
+        {copy.footer}{' '}
+        <Link href={copy.href} className="font-medium underline">
+          {copy.link}
         </Link>
       </p>
     </form>
   );
 }
 
-function Field({
-  label,
-  name,
-  errors,
-  hint,
-  ...input
-}: {
-  label: string;
-  name: string;
-  errors?: string[];
-  hint?: string;
-} & React.InputHTMLAttributes<HTMLInputElement>) {
-  // Next keeps previous pages mounted but hidden, so ids must be unique.
-  const id = useId();
-  const describedBy = errors?.length
-    ? `${id}-error`
-    : hint
-      ? `${id}-hint`
-      : undefined;
-
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        name={name}
-        required
-        aria-invalid={errors?.length ? true : undefined}
-        aria-describedby={describedBy}
-        className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 outline-none focus:border-foreground aria-invalid:border-red-500 dark:border-zinc-700"
-        {...input}
-      />
-      {errors?.length ? (
-        <p id={`${id}-error`} className="text-sm text-red-600">
-          {errors[0]}
-        </p>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-sm text-zinc-500">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
+function errorText(error: ApiError): string {
+  if (error.status === 401) return 'Invalid email or password.';
+  if (error.status === 409) return 'An account with this email already exists.';
+  return error.message;
 }

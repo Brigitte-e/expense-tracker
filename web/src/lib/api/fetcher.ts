@@ -1,42 +1,56 @@
-import 'server-only';
-import { getSessionToken } from '@/lib/auth/session';
+// Custom fetch used by every Orval-generated TanStack Query hook. Requests go
+// to this app's own /api/* route, which forwards them to the Expense Tracker
+// API with the JWT from the httpOnly cookie. Browser only.
 
-// Custom fetch used by every Orval-generated endpoint function.
-//
-// All API calls run on the Next.js server (Server Components, Server Actions),
-// so the JWT never reaches the browser and the API needs no CORS setup.
-// The generated functions return `{ data, status, headers }`, typed as a union
-// over the documented status codes, so callers can branch on `status`.
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
-const API_URL = process.env.API_URL ?? 'http://localhost:3001';
+// Orval uses this as the error type of every generated hook.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export type ErrorType<_Body> = ApiError;
 
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (!headers.has('Authorization')) {
-    const token = await getSessionToken();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, options);
+  } catch (error) {
+    // Let TanStack Query see its own cancellations.
+    if (options.signal?.aborted) throw error;
+    throw new ApiError(0, 'Could not reach the server. Please try again.');
   }
 
-  const response = await fetch(new URL(path, API_URL), {
-    ...options,
-    headers,
-  });
+  const text = await response.text();
+  const data = text ? parse(text) : undefined;
 
-  const body = [204, 205, 304].includes(response.status)
-    ? null
-    : await response.text();
-  const data = body ? safeJson(body) : undefined;
-
-  return { data, status: response.status, headers: response.headers } as T;
+  if (!response.ok) throw new ApiError(response.status, errorMessage(data));
+  // null, not undefined: TanStack Query rejects undefined query data.
+  return (data ?? null) as T;
 }
 
-function safeJson(text: string): unknown {
+function parse(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
     return text;
   }
+}
+
+// NestJS errors look like `{ statusCode, message }`.
+function errorMessage(data: unknown): string {
+  if (data && typeof data === 'object' && 'message' in data) {
+    const { message } = data;
+    if (typeof message === 'string') return message;
+    if (Array.isArray(message)) return message.join(', ');
+  }
+  return 'Something went wrong. Please try again.';
 }
