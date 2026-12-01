@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: 'Dashboard' };
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Expense Tracker</h1>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
         <LogoutButton />
       </header>
       <Suspense
@@ -17,6 +17,6 @@ export default function DashboardPage() {
       >
         <CurrentUser />
       </Suspense>
-    </main>
+    </div>
   );
 }
