@@ -8,7 +8,7 @@ import {
 } from '@/lib/api/generated/endpoints/statistics/statistics';
 import { getTransactionsControllerFindAllQueryKey } from '@/lib/api/generated/endpoints/transactions/transactions';
 
-/** Refetches everything that changes when documents or rules do. */
+/** Refetches everything that changes when documents, transactions or rules do. */
 export function invalidateTransactionData(queryClient: QueryClient) {
   for (const queryKey of [
     getCategoriesControllerFindAllQueryKey(),

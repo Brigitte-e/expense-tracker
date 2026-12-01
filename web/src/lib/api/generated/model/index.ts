@@ -25,6 +25,8 @@ export * from './importStatementBodyBank';
 export * from './publicUserDto';
 export * from './transactionDto';
 export * from './transactionDtoType';
+export * from './transactionInputBody';
+export * from './transactionInputBodyType';
 export * from './transactionPageDto';
 export * from './transactionsControllerFindAllParams';
 export * from './transactionsControllerFindAllType';

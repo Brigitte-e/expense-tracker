@@ -1,17 +1,26 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   Param,
   ParseUUIDPipe,
+  Post,
+  Put,
   Query,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type {
   Transaction,
   TransactionFilters,
+  TransactionInput,
   TransactionPage,
 } from './interfaces/transaction.interface';
 import {
@@ -21,7 +30,12 @@ import {
   TRANSACTION_TYPES,
 } from './interfaces/transaction.interface';
 import { ParseTransactionFiltersPipe } from './parse-transaction-filters.pipe';
-import { TransactionPageDto } from './transaction.dto';
+import { ParseTransactionInputPipe } from './parse-transaction-input.pipe';
+import {
+  TransactionDto,
+  TransactionInputBody,
+  TransactionPageDto,
+} from './transaction.dto';
 import { TransactionsService } from './transactions.service';
 
 @Controller('transactions')
@@ -77,7 +91,18 @@ export class TransactionsController {
     return this.transactionsService.findAll(user.id, filters);
   }
 
+  @Post()
+  @ApiBody({ type: TransactionInputBody })
+  @ApiCreatedResponse({ type: TransactionDto })
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body(ParseTransactionInputPipe) input: TransactionInput,
+  ): Promise<Transaction> {
+    return this.transactionsService.create(user.id, input);
+  }
+
   @Get(':id')
+  @ApiOkResponse({ type: TransactionDto })
   findOne(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -85,7 +110,19 @@ export class TransactionsController {
     return this.transactionsService.findOne(user.id, id);
   }
 
+  @Put(':id')
+  @ApiBody({ type: TransactionInputBody })
+  @ApiOkResponse({ type: TransactionDto })
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ParseTransactionInputPipe) input: TransactionInput,
+  ): Promise<Transaction> {
+    return this.transactionsService.update(user.id, id, input);
+  }
+
   @Delete(':id')
+  @ApiOkResponse({ type: TransactionDto })
   remove(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

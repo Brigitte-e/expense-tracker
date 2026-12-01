@@ -25,7 +25,7 @@ The API provides HTTP endpoints for authentication, accounts, bank statement imp
 | `AuthModule` | Registration, login, JWT bearer guards, and current-user resolution | NestJS JWT, bcryptjs |
 | `UsersModule` | User persistence and public user projections | Prisma ORM contract |
 | `AccountsModule` | Account listing and ownership checks | Prisma ORM contract |
-| `TransactionsModule` | Filtering, retrieval, updates, deletion, import creation, and hash deduplication | Prisma ORM contract |
+| `TransactionsModule` | Filtering, retrieval, manual creation, updates, deletion, import creation, and hash deduplication | Prisma ORM contract |
 | `ImportsModule` | Multipart statement uploads, bank parser resolution, import lifecycle, and categorization | Express multipart, CSV, XLSX |
 | `CategoriesModule` | User category lists, description classification, and category rules | TypeScript |
 | `StatisticsModule` | Summary, category, and monthly expense calculations | TypeScript, Prisma ORM contract |
@@ -139,6 +139,7 @@ Important invariants:
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and supports import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
 - Import statuses are `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED`.
 - Every account and import operation must match the authenticated user.
 - Category matching is case-insensitive against description substrings.

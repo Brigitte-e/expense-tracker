@@ -1,13 +1,13 @@
 # Graph Report - api  (2026-12-01)
 
 ## Corpus Check
-- 113 files · ~47,594 words
+- 120 files · ~53,898 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 4, .example 1, .prisma 1)
 
 ## Summary
-- 724 nodes · 1496 edges · 54 communities (30 shown, 24 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 53 edges (avg confidence: 0.85)
+- 767 nodes · 1533 edges · 46 communities (30 shown, 16 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 54 edges (avg confidence: 0.85)
 - Token cost: 120,920 input · 0 output
 
 ## Graph Freshness
@@ -17,8 +17,8 @@
 
 ## Community Hubs (Navigation)
 - transactions.service.ts
-- @prisma/orm-postgres
-- db.ts
+- 1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8/contract.d.ts
+- @nestjs/common
 - Bank Statement Parsers
 - Nest Module Wiring
 - Imports Controller & Upload
@@ -29,8 +29,7 @@
 - Statement Import Pipeline
 - cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb/contract.d.ts
 - Runtime Dependencies
-- package.json
-- CurrentUser
+- AuthUser
 - prisma/contract.d.ts
 - pnpm Scripts
 - Bank statement parsers (REVOLUT, MONOBANK, PRIVAT)
@@ -47,21 +46,19 @@
 - prisma.config.ts
 - graphify skill (/graphify trigger)
 - data.mjs
-- ts-node@^10.9.2
 - AuthUser
-- tsconfig-paths@^4.2.0
 
 ## God Nodes (most connected - your core abstractions)
-1. `@nestjs/common` - 45 edges
-2. `PrismaService` - 25 edges
-3. `AuthUser` - 24 edges
-4. `CurrentUser` - 22 edges
-5. `compilerOptions` - 21 edges
-6. `CategoriesService` - 19 edges
+1. `@nestjs/common` - 46 edges
+2. `CategoriesService` - 29 edges
+3. `PrismaService` - 26 edges
+4. `AuthUser` - 25 edges
+5. `CurrentUser` - 23 edges
+6. `compilerOptions` - 21 edges
 7. `TransactionsService` - 19 edges
-8. `NormalizedTransaction` - 18 edges
-9. `@nestjs/swagger` - 17 edges
-10. `@nestjs/testing` - 16 edges
+8. `@nestjs/swagger` - 18 edges
+9. `NormalizedTransaction` - 17 edges
+10. `@nestjs/testing` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Prisma Next data contract (contract.prisma)` --semantically_similar_to--> `src/prisma/contract.prisma`  [INFERRED] [semantically similar]
@@ -83,31 +80,35 @@
 - **Statement import pipeline (validate -> parse -> categorize -> dedup -> status)** — docs_security_statement_upload_validation, docs_architecture_bank_statement_parsers, docs_architecture_categoriesservice, docs_architecture_transactionhash_dedup, docs_architecture_import_status_lifecycle, docs_architecture_importsservice [EXTRACTED 1.00]
 - **JWT authentication flow** — docs_architecture_authmodule, docs_architecture_authguard, docs_architecture_public_decorator, docs_architecture_currentuser_decorator, docs_setup_jwtconstants [INFERRED 0.85]
 
-## Communities (54 total, 24 thin omitted)
+## Communities (46 total, 16 thin omitted)
 
 ### Community 0 - "transactions.service.ts"
 Cohesion: 0.07
-Nodes (33): CATEGORIES, DEFAULT_PAGE_SIZE, isTransactionType(), MAX_PAGE, MAX_PAGE_SIZE, Transaction, TRANSACTION_TYPES, TransactionFilters (+25 more)
+Nodes (30): DEFAULT_PAGE_SIZE, isTransactionType(), MAX_PAGE, MAX_PAGE_SIZE, Transaction, TRANSACTION_TYPES, TransactionFilters, TransactionPage (+22 more)
 
-### Community 1 - "@prisma/orm-postgres"
-Cohesion: 0.29
-Nodes (3): M, @prisma/orm-postgres@8.0.0-rc.25, @prisma/orm-postgres
+### Community 1 - "1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8/contract.d.ts"
+Cohesion: 0.05
+Nodes (30): M, M, AggregateTypes, CodecTypes, ColumnTypeOverrides, Contract, ContractBase, DefaultLiteralValue (+22 more)
+
+### Community 2 - "@nestjs/common"
+Cohesion: 0.07
+Nodes (19): @nestjs/common, @nestjs/testing, AccountsController, AccountResponse, AccountsService, account, user, user (+11 more)
 
 ### Community 3 - "Bank Statement Parsers"
-Cohesion: 0.09
-Nodes (33): csv-parse, xlsx, parseAndCategorize(), user, ImportRow, ImportsService, MonobankParser, PrivatParser (+25 more)
+Cohesion: 0.10
+Nodes (29): csv-parse, xlsx, parseAndCategorize(), MonobankParser, PrivatParser, parserForBank(), PARSERS, PARSERS_BY_BANK (+21 more)
 
 ### Community 4 - "Nest Module Wiring"
 Cohesion: 0.08
-Nodes (14): @nestjs/common, AppController, AppModule, AppService, AuthModule, parseCredentials(), ParseCredentialsPipe, readEmail() (+6 more)
+Nodes (11): AccountsModule, AppController, AppModule, AppService, CategoriesModule, { db }, { jwtSecret }, ImportsModule (+3 more)
 
 ### Community 5 - "Imports Controller & Upload"
-Cohesion: 0.12
-Nodes (15): @nestjs/swagger, ImportDto, ImportResultDto, ImportStatementBody, StatementUpload, ImportResponse, ImportResult, ParseBankPipe (+7 more)
+Cohesion: 0.07
+Nodes (20): AccountDto, ImportDto, ImportResultDto, ImportsController, ImportStatementBody, user, StatementUpload, ImportResponse (+12 more)
 
 ### Community 6 - "Category Rules Management"
-Cohesion: 0.06
-Nodes (22): CategoriesService, CategoryRuleRow, CategoryRuleDto, CreatedCategoryRuleDto, Category, CategoryRuleMatch, CategoryRuleResponse, CategoryRulesController (+14 more)
+Cohesion: 0.07
+Nodes (18): CategoriesService, CategoryRuleRow, CategoryRuleDto, CategoryRuleMatch, CategoryRuleResponse, CategoryRulesController, CreateCategoryRuleBody, CreateCategoryRuleDto (+10 more)
 
 ### Community 7 - "AuthGuard (global JWT bearer guard)"
 Cohesion: 0.25
@@ -118,8 +119,8 @@ Cohesion: 0.07
 Nodes (27): compilerOptions, declaration, rootDir, exclude, extends, include, compilerOptions, allowSyntheticDefaultImports (+19 more)
 
 ### Community 9 - "devDependencies"
-Cohesion: 0.09
-Nodes (22): devDependencies, @nestjs/cli@^12.0.0, @nestjs/schematics@^12.0.1, @nestjs/testing@^12.0.1, oxlint@^1.58.0, source-map-support@^0.5.21, supertest@^7.0.0, ts-loader@^9.5.2 (+14 more)
+Cohesion: 0.07
+Nodes (41): author, description, devDependencies, @nestjs/cli@^12.0.0, @nestjs/mau@^0.2.6, @nestjs/schematics@^12.0.1, @nestjs/testing@^12.0.1, oxlint@^1.58.0 (+33 more)
 
 ### Community 10 - "Statement Import Pipeline"
 Cohesion: 0.19
@@ -133,17 +134,13 @@ Nodes (26): AggregateTypes, CodecTypes, ColumnTypeOverrides, Contract, ContractB
 Cohesion: 0.12
 Nodes (17): dependencies, csv-parse@^7.0.2, effect@4.1.4, @nestjs/common@^12.0.1, @nestjs/core@^12.0.1, @nestjs/jwt@^12.0.1, @nestjs/platform-express@^12.0.1, @nestjs/swagger@^12.0.1 (+9 more)
 
-### Community 13 - "package.json"
-Cohesion: 0.12
-Nodes (15): author, description, @nestjs/mau@^0.2.6, prettier@^3.4.2, tsx@^4.23.12, @types/node@^24.0.0, license, name (+7 more)
-
-### Community 14 - "CurrentUser"
-Cohesion: 0.07
-Nodes (18): @nestjs/testing, AccountDto, AccountsController, AccountsModule, AccountResponse, AccountsService, account, user (+10 more)
+### Community 14 - "AuthUser"
+Cohesion: 0.10
+Nodes (13): AuthUser, CurrentUser, CategoriesController, CategoryDto, CategoryPatternDto, CategoryResponse, CategoryStatistic, MonthlyStatistic (+5 more)
 
 ### Community 16 - "prisma/contract.d.ts"
-Cohesion: 0.08
-Nodes (25): AggregateTypes, CodecTypes, ColumnTypeOverrides, ContractBase, DefaultLiteralValue, ExecutionHash, FieldInputTypes, FieldOutputTypes (+17 more)
+Cohesion: 0.07
+Nodes (27): AggregateTypes, CodecTypes, ColumnTypeOverrides, Contract, ContractBase, DefaultLiteralValue, ExecutionHash, FieldInputTypes (+19 more)
 
 ### Community 17 - "pnpm Scripts"
 Cohesion: 0.12
@@ -198,32 +195,32 @@ Cohesion: 0.40
 Nodes (4): dotenv@^17.4.2, prisma@8.0.0-rc.35, dotenv, prisma
 
 ### Community 36 - "data.mjs"
-Cohesion: 0.18
-Nodes (9): arktype@2.2.3, @prisma/composer@0.40.0, @prisma/composer-prisma-cloud@0.40.0, arktype, @prisma/composer, @prisma/composer-prisma-cloud, { db }, { jwtSecret } (+1 more)
+Cohesion: 0.24
+Nodes (7): arktype@2.2.3, @prisma/composer@0.40.0, @prisma/composer-prisma-cloud@0.40.0, arktype, @prisma/composer, @prisma/composer-prisma-cloud, appData
 
 ### Community 39 - "AuthUser"
 Cohesion: 0.05
-Nodes (25): bcryptjs@^3.0.3, bcryptjs, @nestjs/core, @nestjs/jwt, AuthController, user, AuthTokenDto, PublicUserDto (+17 more)
+Nodes (25): bcryptjs@^3.0.3, bcryptjs, @nestjs/core, @nestjs/jwt, @nestjs/swagger, AuthController, user, AuthTokenDto (+17 more)
 
 ## Knowledge Gaps
 - **14 isolated node(s):** `ParseTransactionFiltersPipe`, `MAX_STATEMENT_BYTES`, `Data model (User, Account, Import, Transaction, Category, CategoryRule)`, `Oxlint (pnpm lint)`, `Seed data (src/prisma/seed.ts, src/users/user-defaults.ts)` (+9 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 234 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 271 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `@nestjs/common` connect `Nest Module Wiring` to `transactions.service.ts`, `Bank Statement Parsers`, `Imports Controller & Upload`, `Category Rules Management`, `AuthUser`, `Runtime Dependencies`, `package.json`, `CurrentUser`?**
-  _High betweenness centrality (0.193) - this node is a cross-community bridge._
+- **Why does `@prisma/orm-postgres` connect `1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8/contract.d.ts` to `prisma.config.ts`, `transactions.service.ts`, `devDependencies`, `cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb/contract.d.ts`, `prisma/contract.d.ts`?**
+  _High betweenness centrality (0.217) - this node is a cross-community bridge._
 - **What connects `ParseTransactionFiltersPipe`, `MAX_STATEMENT_BYTES`, `Data model (User, Account, Import, Transaction, Category, CategoryRule)` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `transactions.service.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06784260515603799 - nodes in this community are weakly interconnected._
-- **Why does `@prisma/orm-postgres` connect `@prisma/orm-postgres` to `prisma.config.ts`, `transactions.service.ts`, `db.ts`, `cef3ebea245d6c7c1c175ab1031cc60b2a9abaea2c9295b5834376fe97c59bdb/contract.d.ts`, `package.json`, `prisma/contract.d.ts`?**
-  _High betweenness centrality (0.151) - this node is a cross-community bridge._
-- **Should `Bank Statement Parsers` be split into smaller, more focused modules?**
-  _Cohesion score 0.08516242317822652 - nodes in this community are weakly interconnected._
-- **Why does `@nestjs/swagger` connect `Imports Controller & Upload` to `transactions.service.ts`, `Nest Module Wiring`, `Category Rules Management`, `AuthUser`, `Runtime Dependencies`, `package.json`, `CurrentUser`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
-- **Should `Nest Module Wiring` be split into smaller, more focused modules?**
-  _Cohesion score 0.08084163898117387 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07422559906487435 - nodes in this community are weakly interconnected._
+- **Why does `@nestjs/common` connect `@nestjs/common` to `transactions.service.ts`, `Nest Module Wiring`, `Imports Controller & Upload`, `Category Rules Management`, `AuthUser`, `devDependencies`, `Runtime Dependencies`, `AuthUser`?**
+  _High betweenness centrality (0.181) - this node is a cross-community bridge._
+- **Should `1502a655f336841397e1f5ff53a1e48953cf5b7d4fc5d33667a8f53d7e02b9b8/contract.d.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.05398110661268556 - nodes in this community are weakly interconnected._
+- **Why does `@nestjs/swagger` connect `AuthUser` to `transactions.service.ts`, `@nestjs/common`, `Nest Module Wiring`, `Imports Controller & Upload`, `Category Rules Management`, `devDependencies`, `Runtime Dependencies`, `AuthUser`?**
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Should `@nestjs/common` be split into smaller, more focused modules?**
+  _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._

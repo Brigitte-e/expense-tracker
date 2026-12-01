@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { TRANSACTION_TYPES } from './interfaces/transaction.interface';
+import {
+  MAX_AMOUNT,
+  TRANSACTION_TYPES,
+} from './interfaces/transaction.interface';
 
 // OpenAPI-only response shapes, mirroring Transaction and TransactionPage, so
 // clients generated from /docs-json get real types instead of `void`.
@@ -34,6 +37,32 @@ export class TransactionDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: string;
+}
+
+export class TransactionInputBody {
+  @ApiProperty({ type: String, format: 'date', example: '2026-01-31' })
+  date: string;
+
+  @ApiProperty({ type: String })
+  description: string;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  merchant?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    example: 12.99,
+    minimum: 0,
+    exclusiveMinimum: true,
+    maximum: MAX_AMOUNT,
+  })
+  amount: number;
+
+  @ApiProperty({ type: String, enum: TRANSACTION_TYPES })
+  type: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  accountId: string;
 }
 
 export class TransactionPageDto {

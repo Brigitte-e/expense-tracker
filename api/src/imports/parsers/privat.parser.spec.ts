@@ -32,6 +32,21 @@ describe('PrivatParser', () => {
     });
   });
 
+  it.each([
+    ['no Category column', '', ''],
+    ['an empty category', ',Category', ','],
+  ])('keeps a transaction with %s', async (_, header, value) => {
+    const [transaction] = await parser.parse(
+      Buffer.from(
+        `Date,Description,Amount in card currency,Card currency${header}\n` +
+          `14.07.2026 11:15:25,Corner shop,-10.0,UAH${value}\n`,
+      ),
+    );
+
+    expect(transaction).toMatchObject({ description: 'Corner shop' });
+    expect(transaction.category).toBeUndefined();
+  });
+
   it('parses the sample PrivatBank xlsx statement', async () => {
     const file = readFileSync(join(__dirname, '../../test-data/private.xlsx'));
     const transactions = await parser.parse(file);

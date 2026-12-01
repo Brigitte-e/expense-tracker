@@ -139,6 +139,20 @@ describe('CategoriesService', () => {
       ]);
     });
 
+    it.each([undefined, '', '   '])(
+      'shows a transaction whose category is %p under OTHER',
+      async (category) => {
+        await service.addFromStatement(userId, [
+          transaction('Corner shop', category),
+        ]);
+
+        expect(Category.createAll).not.toHaveBeenCalled();
+        expect(CategoryRule.createAll).not.toHaveBeenCalled();
+        const categoryOf = await service.loadMatcher(userId);
+        expect(categoryOf('Corner shop')).toBe('OTHER');
+      },
+    );
+
     it('leaves descriptions the user already has a rule for', async () => {
       Category.all.mockResolvedValue([
         restaurants,

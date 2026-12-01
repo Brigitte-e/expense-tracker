@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
 import { CategoriesService } from '../categories/categories.service';
@@ -8,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type {
   Transaction,
   TransactionFilters,
+  TransactionInput,
   TransactionPage,
 } from './interfaces/transaction.interface';
 import { DEFAULT_PAGE_SIZE } from './interfaces/transaction.interface';
@@ -93,9 +99,65 @@ export class TransactionsService {
     return this.toResponse(row);
   }
 
+  async create(userId: string, input: TransactionInput): Promise<Transaction> {
+    const { Transaction } = this.prisma.client.orm.public;
+    const account = await this.findAccount(userId, input.accountId);
+
+    const row = await rejectDuplicate(() =>
+      Transaction.create({
+        ...toColumns(input),
+        date: startOfUtcDay(input.date),
+        currency: account.currency,
+        transactionHash: inputHash(input),
+        userId,
+        importId: null,
+      }),
+    );
+
+    return this.toResponse(row);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: TransactionInput,
+  ): Promise<Transaction> {
+    const { Transaction } = this.prisma.client.orm.public;
+    const [existing, account] = await Promise.all([
+      this.findOne(userId, id),
+      this.findAccount(userId, input.accountId),
+    ]);
+
+    const isImported = existing.importId !== null;
+    const isSameDay =
+      new Date(existing.date).toISOString().slice(0, 10) === input.date;
+    const isSameAccount = existing.accountId === input.accountId;
+
+    const row = await rejectDuplicate(() =>
+      Transaction.where({ id, userId }).update({
+        ...toColumns(input),
+        // Statements give a time of day, which the input doesn't have.
+        ...(!isSameDay && { date: startOfUtcDay(input.date) }),
+        // A statement's hash and currency stay as imported. Otherwise
+        // uploading the statement again would bring the original back.
+        ...(!isImported && { transactionHash: inputHash(input) }),
+        ...(!isImported && !isSameAccount && { currency: account.currency }),
+      }),
+    );
+
+    if (!row) {
+      throw new NotFoundException(`Transaction ${id} not found`);
+    }
+
+    return this.toResponse(row);
+  }
+
   async remove(userId: string, id: string): Promise<Transaction> {
     const existing = await this.findOne(userId, id);
-    await this.prisma.client.orm.public.Transaction.where({ id }).delete();
+    await this.prisma.client.orm.public.Transaction.where({
+      id,
+      userId,
+    }).delete();
     return existing;
   }
 
@@ -125,7 +187,8 @@ export class TransactionsService {
     const hashes = [...unique.keys()];
     const existing = hashes.length
       ? await this.prisma.client.orm.public.Transaction.where({
-          accountId: input.accountId,
+          // Not by account: an edited transaction may have moved to another.
+          userId: input.userId,
         })
           .select('transactionHash')
           .all()
@@ -157,6 +220,19 @@ export class TransactionsService {
       imported: toInsert.length,
       skipped: input.transactions.length - toInsert.length,
     };
+  }
+
+  private async findAccount(userId: string, id: string) {
+    const account = await this.prisma.client.orm.public.Account.where({
+      id,
+      userId,
+    }).first();
+
+    if (!account) {
+      throw new BadRequestException(`Unknown account: ${id}`);
+    }
+
+    return account;
   }
 
   /** Rules decide the category, so the database can't filter by it. */
@@ -286,6 +362,45 @@ function newestFirst(query: TransactionQuery) {
     (transaction) => transaction.date.desc(),
     (transaction) => transaction.id.desc(),
   ]);
+}
+
+function toColumns(input: TransactionInput) {
+  return {
+    description: input.description,
+    merchant: input.merchant,
+    amount: toNumericAmount(input.amount),
+    type: input.type,
+    accountId: input.accountId,
+  };
+}
+
+/** The hash a statement with the same transaction would get. */
+function inputHash({
+  date,
+  amount,
+  description,
+  accountId,
+}: TransactionInput): string {
+  // The hash uses the local day; without an offset this is local time.
+  return transactionHash({
+    date: new Date(`${date}T12:00:00`),
+    amount,
+    description,
+    accountId,
+  });
+}
+
+async function rejectDuplicate<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!isUniqueViolation(error)) {
+      throw error;
+    }
+    throw new ConflictException(
+      'This account already has a transaction with the same date, amount and description',
+    );
+  }
 }
 
 function toNumericAmount(amount: number): Numeric<19, 4> {

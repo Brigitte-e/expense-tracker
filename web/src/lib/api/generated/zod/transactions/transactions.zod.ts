@@ -53,15 +53,95 @@ export const TransactionsControllerFindAllResponse = zod.object({
   "pageSize": zod.int()
 })
 
+export const transactionsControllerCreateBodyAmountExclusiveMin = 0;
+export const transactionsControllerCreateBodyAmountMax = 999999999999;
+
+
+
+export const TransactionsControllerCreateBody = zod.object({
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "merchant": zod.string().nullish(),
+  "amount": zod.number().gt(transactionsControllerCreateBodyAmountExclusiveMin).max(transactionsControllerCreateBodyAmountMax),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid()
+})
+
+export const TransactionsControllerCreateResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid(),
+  "importId": zod.uuid().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
 export const TransactionsControllerFindOneParams = zod.object({
   "id": zod.string()
 })
 
-export const TransactionsControllerFindOneResponse = zod.unknown()
+export const TransactionsControllerFindOneResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid(),
+  "importId": zod.uuid().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+export const TransactionsControllerUpdateParams = zod.object({
+  "id": zod.string()
+})
+
+export const transactionsControllerUpdateBodyAmountExclusiveMin = 0;
+export const transactionsControllerUpdateBodyAmountMax = 999999999999;
+
+
+
+export const TransactionsControllerUpdateBody = zod.object({
+  "date": zod.iso.date(),
+  "description": zod.string(),
+  "merchant": zod.string().nullish(),
+  "amount": zod.number().gt(transactionsControllerUpdateBodyAmountExclusiveMin).max(transactionsControllerUpdateBodyAmountMax),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid()
+})
+
+export const TransactionsControllerUpdateResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid(),
+  "importId": zod.uuid().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 
 export const TransactionsControllerRemoveParams = zod.object({
   "id": zod.string()
 })
 
-export const TransactionsControllerRemoveResponse = zod.unknown()
+export const TransactionsControllerRemoveResponse = zod.object({
+  "id": zod.uuid(),
+  "date": zod.iso.datetime({"offset":true}),
+  "description": zod.string(),
+  "merchant": zod.string().nullable(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "type": zod.enum(['INCOME', 'EXPENSE']),
+  "accountId": zod.uuid(),
+  "importId": zod.uuid().nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
 

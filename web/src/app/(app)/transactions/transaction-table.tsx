@@ -15,19 +15,23 @@ type TransactionTableProps = {
   accounts: AccountDto[];
   /** Undefined until loaded. */
   categories: CategoryDto[] | undefined;
+  onEdit: (transaction: TransactionDto) => void;
+  onRemove: (transaction: TransactionDto) => void;
 };
 
 export function TransactionTable({
   transactions,
   accounts,
   categories,
+  onEdit,
+  onRemove,
 }: TransactionTableProps) {
   const accountNames = new Map(accounts.map(({ id, name }) => [id, name]));
 
   const categoryOf = categories && createCategoryLookup(categories);
 
   return (
-    // Category and account move under the description on small screens.
+    // Category, account and actions move under the description on small screens.
     <table className="w-full table-fixed text-left text-sm">
       <caption className="sr-only">Transactions, newest first</caption>
       <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800">
@@ -56,6 +60,9 @@ export function TransactionTable({
           <th scope="col" className="w-28 py-2 text-right md:w-32 font-medium">
             Amount
           </th>
+          <th scope="col" className="hidden w-36 py-2 md:table-cell">
+            <span className="sr-only">Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -64,6 +71,13 @@ export function TransactionTable({
             ? formatEnum(categoryOf(transaction))
             : '—';
           const account = accountNames.get(transaction.accountId);
+          const actions = (
+            <RowActions
+              transaction={transaction}
+              onEdit={onEdit}
+              onRemove={onRemove}
+            />
+          );
           return (
             <tr key={transaction.id} className="align-top">
               <td className="py-3 pr-2 whitespace-nowrap md:pr-4">
@@ -79,6 +93,7 @@ export function TransactionTable({
                 <p className="text-zinc-500 md:hidden">
                   {account ? `${category} · ${account}` : category}
                 </p>
+                <div className="-ml-2 md:hidden">{actions}</div>
               </td>
               <td className="hidden py-3 pr-4 md:table-cell">{category}</td>
               <td className="hidden py-3 pr-4 wrap-break-word md:table-cell">
@@ -93,10 +108,46 @@ export function TransactionTable({
               >
                 {formatAmount(transaction)}
               </td>
+              <td className="hidden py-2 md:table-cell">
+                <div className="flex justify-end">{actions}</div>
+              </td>
             </tr>
           );
         })}
       </tbody>
     </table>
+  );
+}
+
+type RowActionsProps = Pick<TransactionTableProps, 'onEdit' | 'onRemove'> & {
+  transaction: TransactionDto;
+};
+
+const ACTION =
+  'rounded-md px-2 py-1 font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900';
+
+function RowActions({ transaction, onEdit, onRemove }: RowActionsProps) {
+  const name = `${transaction.description}, ${formatDate(transaction.date)}`;
+  return (
+    <div className="flex gap-1">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Edit ${name}`}
+        onClick={() => onEdit(transaction)}
+        className={ACTION}
+      >
+        Edit
+      </button>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Remove ${name}`}
+        onClick={() => onRemove(transaction)}
+        className={`${ACTION} text-red-600 dark:text-red-400`}
+      >
+        Remove
+      </button>
+    </div>
   );
 }

@@ -1,0 +1,200 @@
+'use client';
+
+import { revalidateLogic, useForm } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useLayoutEffect, useRef } from 'react';
+import { SelectField } from '@/components/select-field';
+import { TextField } from '@/components/text-field';
+import {
+  useTransactionsControllerCreate,
+  useTransactionsControllerUpdate,
+} from '@/lib/api/generated/endpoints/transactions/transactions';
+import {
+  TransactionInputBodyType as Type,
+  type AccountDto,
+  type TransactionDto,
+} from '@/lib/api/generated/model';
+import { formatEnum } from '@/lib/transactions/format';
+import { invalidateTransactionData } from '@/lib/transactions/invalidate';
+import {
+  toFormValues,
+  toInput,
+  transactionFormSchema,
+} from '@/lib/transactions/transaction-form';
+
+const TYPE_OPTIONS = Object.values(Type).map((value) => ({
+  value,
+  label: formatEnum(value),
+}));
+
+type TransactionDialogProps = {
+  /** The transaction to edit. Without one, the dialog adds a new one. */
+  transaction?: TransactionDto;
+  accounts: AccountDto[];
+  onClose: () => void;
+  onSaved: (transaction: TransactionDto) => void;
+};
+
+/** Modal, open while mounted, that adds or edits a transaction. */
+export function TransactionDialog({
+  transaction,
+  accounts,
+  onClose,
+  onSaved,
+}: TransactionDialogProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const queryClient = useQueryClient();
+  const mutation = {
+    // Even on failure: the list may be missing what it clashes with.
+    onSettled: () => invalidateTransactionData(queryClient),
+  };
+  const create = useTransactionsControllerCreate({ mutation });
+  const update = useTransactionsControllerUpdate({ mutation });
+  const isPending = create.isPending || update.isPending;
+  const error = create.error ?? update.error;
+
+  // Next keeps this page mounted but hidden. A modal left open there would
+  // make the rest of the app inert.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  const form = useForm({
+    defaultValues: toFormValues(transaction),
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: transactionFormSchema },
+    onSubmit: ({ value }) => {
+      const data = toInput(value);
+      const options = {
+        onSuccess: (saved: TransactionDto) => {
+          dialogRef.current?.close();
+          onSaved(saved);
+        },
+      };
+      if (transaction) update.mutate({ id: transaction.id, data }, options);
+      else create.mutate({ data }, options);
+    },
+  });
+
+  const accountOptions = [
+    ...(transaction ? [] : [{ value: '', label: 'Choose an account' }]),
+    ...accounts.map(({ id, name, currency }) => ({
+      value: id,
+      label: `${name} (${currency})`,
+    })),
+  ];
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        // Stay open until the request settles; otherwise let onClose unmount.
+        event.preventDefault();
+        if (!isPending) dialogRef.current?.close();
+      }}
+      onClose={() => {
+        // Already reopened when effects re-ran (StrictMode): not a dismissal.
+        if (!isPending && !dialogRef.current?.open) onClose();
+      }}
+      className="m-auto w-full max-w-lg rounded-lg border border-zinc-200 bg-background p-6 text-foreground backdrop:bg-black/50 dark:border-zinc-800"
+    >
+      <h2 id={titleId} className="mb-6 text-lg font-semibold">
+        {transaction ? 'Edit transaction' : 'Add transaction'}
+      </h2>
+      <form
+        noValidate
+        className="flex flex-col gap-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!isPending) void form.handleSubmit();
+        }}
+      >
+        <fieldset
+          disabled={isPending}
+          className="grid min-w-0 items-start gap-4 sm:grid-cols-2"
+        >
+          <div className="sm:col-span-2">
+            <form.Field name="description">
+              {(field) => (
+                <TextField
+                  field={field}
+                  label="Description"
+                  hint="Your category rules use this to choose the category"
+                  autoComplete="off"
+                  autoFocus
+                />
+              )}
+            </form.Field>
+          </div>
+          <form.Field name="type">
+            {(field) => (
+              <SelectField field={field} label="Type" options={TYPE_OPTIONS} />
+            )}
+          </form.Field>
+          <form.Field name="amount">
+            {(field) => (
+              <TextField
+                field={field}
+                label={
+                  transaction ? `Amount (${transaction.currency})` : 'Amount'
+                }
+                hint={transaction ? undefined : 'In the account’s currency'}
+                inputMode="decimal"
+                autoComplete="off"
+              />
+            )}
+          </form.Field>
+          <form.Field name="date">
+            {(field) => <TextField field={field} label="Date" type="date" />}
+          </form.Field>
+          <form.Field name="accountId">
+            {(field) => (
+              <SelectField
+                field={field}
+                label="Account"
+                options={accountOptions}
+              />
+            )}
+          </form.Field>
+          <div className="sm:col-span-2">
+            <form.Field name="merchant">
+              {(field) => (
+                <TextField
+                  field={field}
+                  label="Merchant (optional)"
+                  autoComplete="off"
+                />
+              )}
+            </form.Field>
+          </div>
+        </fieldset>
+        {error && (
+          <p role="alert" className="text-sm wrap-break-word text-red-600">
+            Could not save the transaction. {error.message}
+          </p>
+        )}
+        <div className="flex justify-end gap-4">
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => dialogRef.current?.close()}
+            className="px-4 py-2 text-sm underline disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isPending}
+            className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
+          >
+            {isPending ? 'Saving…' : transaction ? 'Save' : 'Add'}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

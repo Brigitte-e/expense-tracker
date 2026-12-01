@@ -22,6 +22,19 @@ export interface Transaction {
   createdAt: string;
 }
 
+export const MAX_AMOUNT = 999_999_999_999;
+
+/** What a user enters when adding or editing a transaction. */
+export interface TransactionInput {
+  /** YYYY-MM-DD */
+  date: string;
+  description: string;
+  merchant: string | null;
+  amount: number;
+  type: TransactionType;
+  accountId: string;
+}
+
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 // Keeps the SQL offset well within range.

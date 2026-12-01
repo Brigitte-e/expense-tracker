@@ -58,6 +58,7 @@ PostgreSQL
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and is used for import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
 - Imports use `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED` status.
 - Account and import ownership must match the authenticated user.
 - Preserve database constraints and ownership checks even when a feature test currently mocks persistence.

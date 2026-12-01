@@ -8,7 +8,7 @@ import {
 } from './interfaces/transaction.interface';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const UUID =
+export const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
@@ -166,7 +166,7 @@ function readPositiveInteger(
   return parsed;
 }
 
-function parseDateOnly(value: string, name: string): string {
+export function parseDateOnly(value: string, name: string): string {
   if (!DATE_ONLY.test(value)) {
     throw new BadRequestException(`${name} must be YYYY-MM-DD`);
   }

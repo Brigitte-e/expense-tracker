@@ -22,6 +22,8 @@ describe('TransactionsController', () => {
   const transactionsService = {
     findAll: jest.fn(),
     findOne: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
     remove: jest.fn(),
   };
 
@@ -70,6 +72,30 @@ describe('TransactionsController', () => {
     expect(transactionsService.findOne).toHaveBeenCalledWith(
       user.id,
       transaction.id,
+    );
+  });
+
+  it('creates and updates a transaction', async () => {
+    const input = {
+      date: '2026-08-20',
+      description: 'Amazon Prime',
+      merchant: null,
+      amount: 9.99,
+      type: 'EXPENSE' as const,
+      accountId: transaction.accountId,
+    };
+    transactionsService.create.mockResolvedValue(transaction);
+    transactionsService.update.mockResolvedValue(transaction);
+
+    await expect(controller.create(user, input)).resolves.toEqual(transaction);
+    await expect(
+      controller.update(user, transaction.id, input),
+    ).resolves.toEqual(transaction);
+    expect(transactionsService.create).toHaveBeenCalledWith(user.id, input);
+    expect(transactionsService.update).toHaveBeenCalledWith(
+      user.id,
+      transaction.id,
+      input,
     );
   });
 

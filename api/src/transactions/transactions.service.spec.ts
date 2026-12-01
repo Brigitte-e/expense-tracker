@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,6 +37,7 @@ function mockModel() {
 describe('TransactionsService', () => {
   let service: TransactionsService;
   const Transaction = mockModel();
+  const Account = mockModel();
   const categoriesService = { loadMatcher: jest.fn() };
 
   const row = {
@@ -67,7 +72,7 @@ describe('TransactionsService', () => {
           useValue: {
             client: {
               orm: {
-                public: { Transaction },
+                public: { Transaction, Account },
               },
             },
           },
@@ -218,6 +223,140 @@ describe('TransactionsService', () => {
     await expect(service.findOne(userId, row.id)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  describe('adding and editing', () => {
+    const input = {
+      date: '2026-08-21',
+      description: 'Coffee',
+      merchant: null,
+      amount: 3.5,
+      type: 'EXPENSE' as const,
+      accountId: row.accountId,
+    };
+    const manual = { ...row };
+    const imported = { ...row, importId: 'import-1' };
+
+    beforeEach(() => {
+      Account.where.mockReturnValue(Account);
+      Account.first.mockResolvedValue({ id: row.accountId, currency: 'UAH' });
+      Transaction.create.mockReset().mockResolvedValue(row);
+      Transaction.update.mockReset().mockResolvedValue(row);
+    });
+
+    function lastUpdate(): Record<string, unknown> {
+      return Transaction.update.mock.calls[0][0] as Record<string, unknown>;
+    }
+
+    it("creates with the owned account's currency", async () => {
+      await service.create(userId, input);
+      expect(Account.where).toHaveBeenCalledWith({
+        id: input.accountId,
+        userId,
+      });
+      expect(Transaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId,
+          date: '2026-08-21T00:00:00.000Z',
+          amount: '3.5000',
+          currency: 'UAH',
+          importId: null,
+        }),
+      );
+    });
+
+    it('gives the hash a statement would, so importing it later is skipped', async () => {
+      await service.create(userId, input);
+      const { transactionHash } = Transaction.create.mock.calls[0][0] as {
+        transactionHash: string;
+      };
+      Transaction.all.mockResolvedValue([{ transactionHash }]);
+
+      await expect(
+        service.createFromImport({
+          userId,
+          accountId: input.accountId,
+          importId: 'import-1',
+          transactions: [
+            {
+              ...input,
+              merchant: undefined,
+              date: new Date(2026, 7, 21),
+              currency: 'UAH',
+            },
+          ],
+        }),
+      ).resolves.toEqual({ imported: 0, skipped: 1 });
+      // Edited transactions may be in another account than their hash.
+      expect(Transaction.where).toHaveBeenLastCalledWith({ userId });
+    });
+
+    it("rejects another user's account", async () => {
+      Account.first.mockResolvedValue(null);
+      Transaction.first.mockResolvedValue(manual);
+      await expect(service.create(userId, input)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(
+        service.update(userId, row.id, input),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(Transaction.create).not.toHaveBeenCalled();
+      expect(Transaction.update).not.toHaveBeenCalled();
+    });
+
+    it('reports a duplicate as a conflict', async () => {
+      Transaction.first.mockResolvedValue(manual);
+      Transaction.create.mockRejectedValue({ code: '23505' });
+      Transaction.update.mockRejectedValue({ code: '23505' });
+      await expect(service.create(userId, input)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      await expect(
+        service.update(userId, row.id, input),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('passes other database errors on', async () => {
+      const error = new Error('connection lost');
+      Transaction.create.mockRejectedValue(error);
+      await expect(service.create(userId, input)).rejects.toBe(error);
+    });
+
+    it("won't update a transaction the user doesn't have", async () => {
+      Transaction.first.mockResolvedValue(null);
+      await expect(
+        service.update(userId, row.id, input),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(Transaction.update).not.toHaveBeenCalled();
+    });
+
+    it('scopes the update and rehashes a manual transaction', async () => {
+      Transaction.first.mockResolvedValue(manual);
+      await service.update(userId, row.id, input);
+      expect(Transaction.where).toHaveBeenLastCalledWith({
+        id: row.id,
+        userId,
+      });
+      expect(lastUpdate()).toMatchObject({
+        date: '2026-08-21T00:00:00.000Z',
+        transactionHash: expect.any(String) as string,
+      });
+      expect(lastUpdate()).not.toHaveProperty('currency');
+    });
+
+    it('takes the currency of the account a manual transaction moves to', async () => {
+      Transaction.first.mockResolvedValue({ ...manual, accountId: 'other' });
+      await service.update(userId, row.id, input);
+      expect(lastUpdate()).toMatchObject({ currency: 'UAH' });
+    });
+
+    it("keeps an imported transaction's hash, currency and time", async () => {
+      Transaction.first.mockResolvedValue({ ...imported, accountId: 'other' });
+      await service.update(userId, row.id, { ...input, date: '2026-08-20' });
+      expect(lastUpdate()).not.toHaveProperty('transactionHash');
+      expect(lastUpdate()).not.toHaveProperty('currency');
+      expect(lastUpdate()).not.toHaveProperty('date');
+    });
   });
 
   it('skips duplicate hashes when importing', async () => {

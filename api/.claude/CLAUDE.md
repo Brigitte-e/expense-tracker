@@ -67,7 +67,7 @@ PostgreSQL
 - `auth` — registration, login, current-user lookup, JWT guard, bearer parsing.
 - `users` — user persistence and public user projections.
 - `accounts` — account listing and account ownership checks.
-- `transactions` — filtering, retrieval, updates, deletion, import bulk creation, and deduplication.
+- `transactions` — filtering, retrieval, manual creation, updates, deletion, import bulk creation, and deduplication.
 - `imports` — multipart statement uploads, bank-specific parsing, import lifecycle, and categorization.
 - `categories` — category and category-rule management plus description-based classification.
 - `statistics` — summary, category breakdown, and monthly expense statistics.
@@ -100,6 +100,7 @@ Important transaction rules:
 
 - Transaction amounts are positive stored values; `type` distinguishes income from expense.
 - `transactionHash` is globally unique and is used for import deduplication.
+- Editing an imported transaction keeps its `transactionHash` and currency, so importing the statement again skips it. Manual transactions are rehashed.
 - Import records track `PENDING`, `PROCESSING`, `COMPLETED`, or `FAILED` status.
 - `Account` and `Import` ownership must match the authenticated user.
 
