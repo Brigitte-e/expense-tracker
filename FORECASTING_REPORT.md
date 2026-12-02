@@ -6,9 +6,7 @@ Branch `feat/predictions`, 7 commits from `2524f50` to `82e68ed`, plus this docu
 
 Phases 1–5 of the brief are implemented and verified with unit tests and against the real database. Phase 6 adds documentation only: no advanced model could be validated on the available history (see Limitations).
 
-**Not yet done:**
-- a signed-in browser check of `/forecasting`
-- end-to-end tests for the new endpoints
+**Not yet done:** end-to-end tests for the new endpoints.
 
 ## Completed functionality
 
@@ -28,7 +26,7 @@ Phases 1–5 of the brief are implemented and verified with unit tests and again
 | **Monte Carlo** | Seeded; aligned, centred, circular block-bootstrapped out-of-sample errors; inflation paths; P5–P95; risk probabilities; quality levels; interval coverage check; stored and reused | tests 25–27, no-double-counting test; real DB: stored once, reused, identical |
 | **Goals** | CRUD; priority and fixed funding with deficit draw-down; inflation-adjusted targets; deterministic tracking; probabilities, completion distribution, scenario effects, suggestions; stored predictions | tests 28, 35; real DB: a temporary goal was predicted, reused and deleted with its predictions |
 | **Authorization** | Every query is scoped by user; other users get 404 | test 30; real DB (runs, accuracy, explanations, goals, predictions) |
-| **Web** | Forecasting page with Overview (risk, ranges), Categories, Inflation, Recurring payments, Scenarios, Goals and Settings; empty, error and stale states; SVG charts with table fallbacks | `tsc`, ESLint and production build; **browser check pending** |
+| **Web** | Forecasting page with Overview (risk, ranges), Categories, Inflation, Recurring payments, Scenarios, Goals and Settings; empty, error and stale states; SVG charts with table fallbacks | `tsc`, ESLint and production build; signed-in headless browser check on real data with no console errors |
 
 ## Changed files
 
@@ -73,7 +71,7 @@ Results at the time of writing:
 
 | Check | Result |
 |---|---|
-| API unit tests | 492 tests in 52 suites: **488 pass**. The 4 failing suites are pre-existing import-parser tests that need sample statements missing from `src/test-data`. |
+| API unit tests | 496 tests in 52 suites: **492 pass**. The 4 failing suites are pre-existing import-parser tests that need sample statements missing from `src/test-data`. |
 | API end-to-end tests | 1/1 pass. This is the existing smoke test; the new endpoints have no end-to-end tests. |
 | API lint (`oxlint`) and build (`nest build`) | clean |
 | Web `tsc` (source files) and ESLint | clean |
@@ -112,9 +110,21 @@ All 35 required cases have unit coverage. The spec descriptions start with the c
 - **UAH and other currencies** are not forecast. Supporting them needs a provider for that country's CPI.
 - **No account-level view.** Transactions have no account link, so balances are per currency.
 
+## Fixed during the browser check
+
+- **Race between `latest` and `simulate`.** Both requests computing a new run at the same time wrote its values twice. That returned 503 and left the run FAILED. Now:
+  - `resolve` waits for and takes the same in-flight lock as `generate`;
+  - a run created or completed by another process is reused instead of failing.
+
+  Covered by three regression tests and a concurrent real-database check.
+- **Savings chart scale.** Goals more than twice the chart's range are listed in the text instead of drawn as lines that flatten the chart.
+- **Goal suggestions.**
+  - They now say when forecast deficits would use up money already saved.
+  - They distinguish "no surplus at all" from "used by higher-priority goals".
+  - Amounts use currency formatting.
+
 ## Incomplete functionality
 
-- A signed-in browser check of the web page: loading, empty, error and populated states on real data.
 - End-to-end HTTP tests for the forecasting, inflation, recurring and goals endpoints.
 - Brief Step 9.9 advanced models: deliberately not implemented (see above).
 

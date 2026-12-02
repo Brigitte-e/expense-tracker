@@ -269,16 +269,6 @@ function SavingsChart({
       dashed: true,
     });
   }
-  // Goal targets as reference lines (they share the same savings, in priority order).
-  for (const goal of goals.slice(0, 3)) {
-    series.push({
-      key: `goal-${goal.id}`,
-      label: `Goal: ${goal.name}`,
-      color: 'var(--chart-5)',
-      values: months.map(() => goal.targetAmount - goal.allocatedAmount),
-      dashed: true,
-    });
-  }
   const bands: ChartBand[] = simulated
     ? [
         {
@@ -299,6 +289,20 @@ function SavingsChart({
         },
       ]
     : [];
+  // Goal targets as reference lines (they share the same savings, in priority
+  // order). A goal far beyond the chart's own range would flatten everything
+  // else, so it is named in the text instead.
+  const plotted = [...series.flatMap((row) => row.values), ...bands.flatMap((band) => [...band.low, ...band.high])];
+  const reach = Math.max(1, ...plotted.map((value) => Math.abs(value ?? 0)));
+  const offChart: string[] = [];
+  for (const goal of goals.slice(0, 3)) {
+    const needed = goal.targetAmount - goal.allocatedAmount;
+    if (needed > reach * 2) {
+      offChart.push(`${goal.name} (${formatMoney(needed, currency)} still needed)`);
+      continue;
+    }
+    series.push({ key: `goal-${goal.id}`, label: `Goal: ${goal.name}`, color: 'var(--chart-5)', values: months.map(() => needed), dashed: true });
+  }
   const format = (value: number) => formatSignedMoney(value, currency);
   return (
     <Section title="Accumulated savings">
@@ -309,7 +313,8 @@ function SavingsChart({
           ? 'Shaded areas are prediction ranges from the simulations (statistical uncertainty). '
           : ''}
         The lower and higher inflation lines are scenario assumptions (scenario uncertainty), not official forecasts.
-        {goals.length > 0 ? ' Goal lines show what each goal still needs.' : ''}
+        {goals.length > offChart.length ? ' Goal lines show what each goal still needs.' : ''}
+        {offChart.length > 0 ? ` Beyond this chart: ${offChart.join(', ')}.` : ''}
       </p>
       <LineChart months={months} series={series} bands={bands} format={format} label="Accumulated savings by month" />
       <ChartTable months={months} series={series} bands={bands} format={format} caption="Accumulated savings by month" />

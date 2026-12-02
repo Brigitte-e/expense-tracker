@@ -43,11 +43,11 @@ export type GoalPrediction = {
   warnings: Warning[];
 };
 
-export const GOAL_PREDICTION_VERSION = 'goals/1.0.0';
+export const GOAL_PREDICTION_VERSION = 'goals/1.1.0';
 const MIN_GOAL_HORIZON = 12;
 
 const money = (minor: number, currency: string) =>
-  `${(minor / 10_000).toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ${currency}`;
+  new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(minor / 10_000);
 
 /** Smallest allowed horizon reaching every dated goal (at least 12 months, at most 60). */
 export function horizonFor(goals: readonly GoalSpec[], firstMonth: MonthKey): number {
@@ -64,11 +64,18 @@ export function suggestionsFor(
   simulated: GoalSimulation | null,
   months: readonly MonthForecast[],
   currency: string,
+  allocatedMinor = 0,
 ): string[] {
   const suggestions: string[] = [];
+  const window = analysis.monthsToTarget ? months.slice(0, analysis.monthsToTarget) : months;
+  const netSaved = window.reduce((sum, month) => sum + month.netCashFlowMinor, 0);
+  if (allocatedMinor > 0 && analysis.projectedAtTargetMinor < allocatedMinor - 0.5 && analysis.status !== 'REACHED') {
+    suggestions.push(
+      `Forecast deficits would use up ${money(allocatedMinor - analysis.projectedAtTargetMinor, currency)} of the ${money(allocatedMinor, currency)} already saved for this goal.`,
+    );
+  }
   if (analysis.status === 'SHORTFALL' && analysis.monthsToTarget) {
     const extra = analysis.shortfallMinor / analysis.monthsToTarget;
-    const window = months.slice(0, analysis.monthsToTarget);
     const byCategory = new Map<string, number>();
     for (const month of window) {
       for (const row of month.categories) {
@@ -77,7 +84,7 @@ export function suggestionsFor(
       }
     }
     const [top] = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-    let text = `Save about ${money(extra, currency)} more a month to close the gap by the target date`;
+    let text = `Set aside about ${money(extra, currency)} a month more than the forecast does to close the gap by the target date`;
     if (top && top[1] > 0 && extra <= top[1] * 0.5) {
       text += `, for example by spending ${Math.ceil((extra / top[1]) * 100)}% less on ${top[0]} (about ${money(top[1], currency)} a month now)`;
     }
@@ -92,7 +99,11 @@ export function suggestionsFor(
     );
   }
   if (analysis.plannedMonthlyMinor === 0 && analysis.status !== 'REACHED' && analysis.remainingMinor > 0) {
-    suggestions.push('No forecast surplus is left for this goal after higher-priority goals: raise its priority or reduce spending.');
+    suggestions.push(
+      netSaved <= 0
+        ? 'The forecast has no surplus to set aside: spending is expected to exceed income.'
+        : 'No forecast surplus is left for this goal after higher-priority goals: raise its priority or reduce spending.',
+    );
   }
   return suggestions;
 }
@@ -199,7 +210,7 @@ export class GoalPredictionsService {
           expectedCompletionMonth: rows.get(goal.id)?.expectedCompletionMonth ?? null,
           shortfallMinor: rows.get(goal.id)?.shortfallMinor ?? 0,
         })),
-        suggestions: suggestionsFor(analysis, sim, months, run.result.currency),
+        suggestions: suggestionsFor(analysis, sim, months, run.result.currency, spec.allocatedMinor),
         warnings,
       };
     });

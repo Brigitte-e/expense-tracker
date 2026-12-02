@@ -498,11 +498,15 @@ All migrations are additive. No existing table or column is changed.
 - [x] Tests 25–28 and 35, plus no-double-counting, funding invariants and isolation (488 API tests pass; only the 4 pre-existing parser suites fail)
 - [x] Inflation observation cache (prepare 4.8 s → database round trips only)
 - [x] Apply `20261202T1601_goals_simulations` and verify on real data (simulation stored once and reused; temporary goal predicted, reused, isolated and deleted with its predictions)
-- [ ] Signed-in browser check of the risk section and goals tab
+- [x] Signed-in browser check of the risk section and goals tab (see Phase 6)
 
 ### Phase 6: Documentation and advanced models
 - [x] FORECASTING_MATH.md, FORECASTING_USAGE.md, FORECASTING_REPORT.md
 - [x] Advanced models evaluated for eligibility: training windows are 17–20 months, so seasonal ETS/SARIMA (≥ 24 months plus validation) cannot be validated and were not added. Selected models beat naive by 24–36% in one-month MAE on real data.
 - [x] Regression run: API unit tests (488 pass; 4 pre-existing parser failures) and the existing e2e smoke test (1/1)
 - [ ] End-to-end HTTP tests for the new endpoints
-- [ ] Signed-in browser check of `/forecasting`
+- [x] Signed-in browser check of `/forecasting` (headless Chromium with a locally signed 1-hour token): Overview tiles, cash-flow chart, risk section, prediction bands, goals with predictions, goal form validation; no console errors
+- [x] Fixes from that check:
+  - Concurrent `latest` and `simulate` requests for a new run collided (duplicate monthly values → 503 and a FAILED run). `resolve` now shares the in-flight lock with `generate`, and losing a cross-process race reuses the winner's run.
+  - Goals far above the chart range are named in text instead of flattening the savings chart.
+  - Goal suggestions explain deficits that drain saved money and the absence of any surplus, and use currency formatting.

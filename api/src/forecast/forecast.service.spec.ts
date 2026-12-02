@@ -98,6 +98,42 @@ describe('ForecastService', () => {
     expect(engine.run).toHaveBeenCalledTimes(2);
   });
 
+  it('stores a run once when generate and resolve race for the same key', async () => {
+    const { service, repository, runs } = setup();
+    const [generated, resolved] = await Promise.all([
+      service.generate('user-1', { currency: 'EUR', horizon: 12 }),
+      service.resolve('user-1', { currency: 'EUR', horizon: 12 }),
+    ]);
+    expect(resolved.runId).toBe(generated.runId);
+    expect(repository.create).toHaveBeenCalledTimes(1);
+    expect(repository.saveResult).toHaveBeenCalledTimes(1);
+    expect(runs.get(generated.runId)!.status).toBe('COMPLETED');
+  });
+
+  it('treats a write that lost a race with another process as success, not failure', async () => {
+    const { service, repository, runs } = setup();
+    repository.saveResult.mockImplementationOnce(async (_user, id: string) => {
+      // Another API instance completed the same run first; our insert collides.
+      runs.get(id)!.status = 'COMPLETED';
+      throw new Error('duplicate key value violates unique constraint');
+    });
+    const handle = await service.generate('user-1', { currency: 'EUR' });
+    expect(handle).toMatchObject({ fresh: true, refreshError: null });
+    expect(runs.get(handle.runId)!.status).toBe('COMPLETED');
+    expect(repository.setStatus).not.toHaveBeenCalledWith('user-1', handle.runId, 'FAILED', expect.anything());
+  });
+
+  it('uses the run another process created with the same identity', async () => {
+    const { service, repository, runs } = setup();
+    repository.create.mockImplementationOnce(async () => {
+      runs.set('run-other', { id: 'run-other', status: 'RUNNING', fingerprint: 'fp-1' });
+      throw new Error('duplicate key value violates unique constraint "forecast_runs_identity_key"');
+    });
+    const handle = await service.generate('user-1', { currency: 'EUR' });
+    expect(handle.runId).toBe('run-other');
+    expect(runs.get('run-other')!.status).toBe('COMPLETED');
+  });
+
   it('shares one computation between concurrent requests', async () => {
     const { service, engine } = setup();
     await Promise.all([service.generate('user-1', { currency: 'EUR' }), service.generate('user-1', { currency: 'EUR' })]);

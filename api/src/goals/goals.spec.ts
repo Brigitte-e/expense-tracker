@@ -138,6 +138,14 @@ describe('goal prediction helpers', () => {
     expect(horizonFor([spec('2040-01')], '2027-01')).toBe(60);
   });
 
+  it('explains when forecast deficits drain a goal and when there is no surplus at all', () => {
+    const analysis = { status: 'SHORTFALL', monthsToTarget: 2, shortfallMinor: 1000_0000, projectedAtTargetMinor: 0, expectedCompletionMonth: null, plannedMonthlyMinor: 0, remainingMinor: 500_0000 } as GoalAnalysis;
+    const deficit = { netCashFlowMinor: -300_0000, categories: [] } as unknown as MonthForecast;
+    const suggestions = suggestionsFor(analysis, null, [deficit, deficit], 'EUR', 500_0000);
+    expect(suggestions[0]).toBe('Forecast deficits would use up €500 of the €500 already saved for this goal.');
+    expect(suggestions).toContain('The forecast has no surplus to set aside: spending is expected to exceed income.');
+  });
+
   it('suggests a saving amount and a category cut drawn from the forecast', () => {
     const analysis = { status: 'SHORTFALL', monthsToTarget: 10, shortfallMinor: 500_0000, expectedCompletionMonth: '2028-03', plannedMonthlyMinor: 100, remainingMinor: 1 } as GoalAnalysis;
     const month = {
@@ -148,7 +156,7 @@ describe('goal prediction helpers', () => {
       ],
     } as MonthForecast;
     const [save, move] = suggestionsFor(analysis, null, Array(12).fill(month), 'EUR');
-    expect(save).toBe('Save about 50 EUR more a month to close the gap by the target date, for example by spending 20% less on RESTAURANTS (about 250 EUR a month now).');
+    expect(save).toBe('Set aside about €50 a month more than the forecast does to close the gap by the target date, for example by spending 20% less on RESTAURANTS (about €250 a month now).');
     expect(move).toMatch(/2028-03/);
   });
 });
@@ -234,7 +242,7 @@ describe('GoalPredictionsService', () => {
     expect(result[0]).toMatchObject({ status: 'ON_TRACK', expectedCompletionMonth: '2027-04' });
     expect(result[1].projectedAtTargetMinor).toBe(12 * 500_0000 - 2000_0000);
     expect(result[1].status).toBe('SHORTFALL');
-    expect(result[1].suggestions[0]).toMatch(/Save about/);
+    expect(result[1].suggestions[0]).toMatch(/Set aside about/);
     expect(predictions.rows).toHaveLength(2);
 
     // Identical inputs: the stored predictions are returned, nothing is recomputed.

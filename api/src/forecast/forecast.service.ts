@@ -1,10 +1,28 @@
-import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { addMonths, monthOfDay } from '../forecasting/core/calendar';
 import { ENGINE_VERSION } from '../forecasting/core/projection/engine';
-import { compareForecasts, type ScenarioComparison, type ScenarioDefinition } from '../forecasting/core/scenario/scenario';
+import {
+  compareForecasts,
+  type ScenarioComparison,
+  type ScenarioDefinition,
+} from '../forecasting/core/scenario/scenario';
 import { ForecastDataService } from '../forecasting/forecast-data.service';
-import { assertHorizon, ForecastEngineService, type PreparedForecast, type ScenarioForecast } from './forecast-engine.service';
-import { ForecastRunsRepository, type RunKey, type RunSummary } from './forecast-runs.repository';
+import {
+  assertHorizon,
+  ForecastEngineService,
+  type PreparedForecast,
+  type ScenarioForecast,
+} from './forecast-engine.service';
+import {
+  ForecastRunsRepository,
+  type RunKey,
+  type RunSummary,
+} from './forecast-runs.repository';
 import { ForecastScenariosService } from './forecast-scenarios.service';
 import { toEngineOverride, type CompareInput } from './scenario.pipes';
 
@@ -41,9 +59,16 @@ export interface ResolvedRun {
   horizon: number;
 }
 
+const flightId = (key: RunKey) =>
+  `${key.userId}|${key.currency}|${key.scenarioKey}|${key.horizon}`;
+
 type Stored = NonNullable<Awaited<ReturnType<ForecastRunsRepository['get']>>>;
 
-export function summaryOf(result: ScenarioForecast, prepared: PreparedForecast, scenario: ScenarioDefinition): RunSummary {
+export function summaryOf(
+  result: ScenarioForecast,
+  prepared: PreparedForecast,
+  scenario: ScenarioDefinition,
+): RunSummary {
   const latest = prepared.personal.latest;
   return {
     assumptions: result.assumptions,
@@ -51,7 +76,9 @@ export function summaryOf(result: ScenarioForecast, prepared: PreparedForecast, 
     startingBalanceMinor: result.startingBalanceMinor,
     modeledPatterns: result.modeledPatterns,
     income: (({ evaluations: _evaluations, ...rest }) => rest)(result.income),
-    categories: result.categories.map(({ evaluations: _evaluations, ...rest }) => rest),
+    categories: result.categories.map(
+      ({ evaluations: _evaluations, ...rest }) => rest,
+    ),
     scenario: {
       key: scenario.key,
       name: scenario.name,
@@ -90,17 +117,32 @@ export class ForecastService {
   ) {}
 
   private async key(userId: string, request: RunRequest): Promise<RunKey> {
-    const horizon = request.horizon ?? (await this.data.loadSettings(userId)).defaultHorizon;
+    const horizon =
+      request.horizon ?? (await this.data.loadSettings(userId)).defaultHorizon;
     assertHorizon(horizon);
-    return { userId, currency: request.currency.toUpperCase(), scenarioKey: request.scenario ?? 'BASELINE', horizon };
+    return {
+      userId,
+      currency: request.currency.toUpperCase(),
+      scenarioKey: request.scenario ?? 'BASELINE',
+      horizon,
+    };
   }
 
   /** The newest run, refreshed when its inputs changed (unless `refresh` is false). */
-  async latest(userId: string, request: RunRequest, refresh = true): Promise<RunHandle> {
+  async latest(
+    userId: string,
+    request: RunRequest,
+    refresh = true,
+  ): Promise<RunHandle> {
     if (!refresh) {
       const key = await this.key(userId, request);
       const run = await this.runs.latestUsable(key);
-      if (run) return { runId: run.id, fresh: run.status === 'COMPLETED', refreshError: null };
+      if (run)
+        return {
+          runId: run.id,
+          fresh: run.status === 'COMPLETED',
+          refreshError: null,
+        };
     }
     return this.generate(userId, request);
   }
@@ -108,12 +150,33 @@ export class ForecastService {
   /** Computes (or reuses) the run for the current inputs. Concurrent calls share one computation. */
   async generate(userId: string, request: RunRequest): Promise<RunHandle> {
     const key = await this.key(userId, request);
-    const id = `${key.userId}|${key.currency}|${key.scenarioKey}|${key.horizon}`;
+    const id = flightId(key);
     const running = this.inFlight.get(id);
     if (running) return running;
-    const run = this.compute(key).finally(() => this.inFlight.delete(id));
-    this.inFlight.set(id, run);
-    return run;
+    return this.track(id, () => this.compute(key));
+  }
+
+  /** Registers work as the in-flight computation for a run key until it settles. */
+  private track(
+    id: string,
+    work: () => Promise<RunHandle>,
+  ): Promise<RunHandle> {
+    const promise = work().finally(() => {
+      if (this.inFlight.get(id) === promise) this.inFlight.delete(id);
+    });
+    this.inFlight.set(id, promise);
+    return promise;
+  }
+
+  /** Waits until no computation for the key is in flight in this process. */
+  private async idle(id: string): Promise<void> {
+    for (
+      let running = this.inFlight.get(id);
+      running;
+      running = this.inFlight.get(id)
+    ) {
+      await running.catch(() => undefined);
+    }
   }
 
   /**
@@ -123,22 +186,53 @@ export class ForecastService {
    */
   async resolve(userId: string, request: RunRequest): Promise<ResolvedRun> {
     const key = await this.key(userId, request);
-    const definition = await this.scenarios.definition(key.userId, key.scenarioKey);
+    const definition = await this.scenarios.definition(
+      key.userId,
+      key.scenarioKey,
+    );
     const prepared = await this.engine.prepare(key.userId, key.currency);
-    const fingerprint = this.engine.fingerprint(prepared, key.horizon, definition);
+    const fingerprint = this.engine.fingerprint(
+      prepared,
+      key.horizon,
+      definition,
+    );
     const result = this.engine.run(prepared, key.horizon, definition);
-    const handle = await this.persist(key, definition, prepared, fingerprint, () => result);
+    // Never store concurrently with `generate` for the same key: wait for it,
+    // then take the slot (checked and set synchronously, so no gap).
+    const id = flightId(key);
+    await this.idle(id);
+    const handle = await this.track(id, () =>
+      this.persist(key, definition, prepared, fingerprint, () => result),
+    );
     if (!handle.fresh) {
-      throw new ServiceUnavailableException(`The forecast could not be computed: ${handle.refreshError ?? 'unknown error'}`);
+      throw new ServiceUnavailableException(
+        `The forecast could not be computed: ${handle.refreshError ?? 'unknown error'}`,
+      );
     }
-    return { runId: handle.runId, fingerprint, definition, prepared, result, horizon: key.horizon };
+    return {
+      runId: handle.runId,
+      fingerprint,
+      definition,
+      prepared,
+      result,
+      horizon: key.horizon,
+    };
   }
 
   private async compute(key: RunKey): Promise<RunHandle> {
-    const definition = await this.scenarios.definition(key.userId, key.scenarioKey);
+    const definition = await this.scenarios.definition(
+      key.userId,
+      key.scenarioKey,
+    );
     const prepared = await this.engine.prepare(key.userId, key.currency);
-    const fingerprint = this.engine.fingerprint(prepared, key.horizon, definition);
-    return this.persist(key, definition, prepared, fingerprint, () => this.engine.run(prepared, key.horizon, definition));
+    const fingerprint = this.engine.fingerprint(
+      prepared,
+      key.horizon,
+      definition,
+    );
+    return this.persist(key, definition, prepared, fingerprint, () =>
+      this.engine.run(prepared, key.horizon, definition),
+    );
   }
 
   /** Reuses the run with this fingerprint, or stores a new one computed by `run`. */
@@ -150,8 +244,12 @@ export class ForecastService {
     run: () => ScenarioForecast,
   ): Promise<RunHandle> {
     const existing = await this.runs.findByFingerprint(key, fingerprint);
-    if (existing && (existing.status === 'COMPLETED' || existing.status === 'STALE')) {
-      if (existing.status === 'STALE') await this.runs.setStatus(key.userId, existing.id, 'COMPLETED');
+    if (
+      existing &&
+      (existing.status === 'COMPLETED' || existing.status === 'STALE')
+    ) {
+      if (existing.status === 'STALE')
+        await this.runs.setStatus(key.userId, existing.id, 'COMPLETED');
       await this.runs.markOthersStale(key, existing.id);
       return { runId: existing.id, fresh: true, refreshError: null };
     }
@@ -159,40 +257,74 @@ export class ForecastService {
     const { context } = prepared;
     const runId =
       existing?.id ??
-      (
-        await this.runs.create(key, {
-          fingerprint,
-          scenarioName: definition.name,
+      (await this.createRun(key, fingerprint, {
+        scenarioName: definition.name,
+        asOf: context.today,
+        firstMonth: addMonths(monthOfDay(context.today), 1),
+        modelVersion: ENGINE_VERSION,
+        country: context.settings.inflationCountry,
+        inputs: {
           asOf: context.today,
-          firstMonth: addMonths(monthOfDay(context.today), 1),
-          modelVersion: ENGINE_VERSION,
+          timezone: context.settings.timezone,
           country: context.settings.inflationCountry,
-          inputs: {
-            asOf: context.today,
-            timezone: context.settings.timezone,
-            country: context.settings.inflationCountry,
-            startingBalance: prepared.startingBalance,
-            manualInflation: context.manualAnnualRate,
-            inflation: context.official,
-            scenario: definition,
-            seed: null,
-          },
-        })
-      ).id;
+          startingBalance: prepared.startingBalance,
+          manualInflation: context.manualAnnualRate,
+          inflation: context.official,
+          scenario: definition,
+          seed: null,
+        },
+      }));
     if (existing) await this.runs.setStatus(key.userId, runId, 'RUNNING');
 
     try {
       const result = run();
-      await this.runs.saveResult(key.userId, runId, result, summaryOf(result, prepared, definition));
+      await this.runs.saveResult(
+        key.userId,
+        runId,
+        result,
+        summaryOf(result, prepared, definition),
+      );
       await this.runs.markOthersStale(key, runId);
       return { runId, fresh: true, refreshError: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Forecast failed';
+      // Another process may have stored the same run meanwhile (same inputs,
+      // same values): its completed run is the answer, not a failure.
+      const current = await this.runs.get(key.userId, runId);
+      if (current?.status === 'COMPLETED')
+        return { runId, fresh: true, refreshError: null };
+      const message =
+        error instanceof Error ? error.message : 'Forecast failed';
       this.logger.warn(`Forecast run ${runId} failed: ${message}`);
-      await this.runs.setStatus(key.userId, runId, 'FAILED', message.slice(0, 500));
+      await this.runs.setStatus(
+        key.userId,
+        runId,
+        'FAILED',
+        message.slice(0, 500),
+      );
       const previous = await this.runs.latestUsable(key);
-      if (previous) return { runId: previous.id, fresh: false, refreshError: message };
-      throw new ServiceUnavailableException(`The forecast could not be computed: ${message}`);
+      if (previous)
+        return { runId: previous.id, fresh: false, refreshError: message };
+      throw new ServiceUnavailableException(
+        `The forecast could not be computed: ${message}`,
+      );
+    }
+  }
+
+  /** Creates the run record; if another process just created it, uses that one. */
+  private async createRun(
+    key: RunKey,
+    fingerprint: string,
+    fields: Omit<
+      Parameters<ForecastRunsRepository['create']>[1],
+      'fingerprint'
+    >,
+  ): Promise<string> {
+    try {
+      return (await this.runs.create(key, { ...fields, fingerprint })).id;
+    } catch (error) {
+      const winner = await this.runs.findByFingerprint(key, fingerprint);
+      if (winner) return winner.id;
+      throw error;
     }
   }
 
@@ -202,7 +334,12 @@ export class ForecastService {
     return run;
   }
 
-  list(userId: string, currency: string | undefined, limit: number, offset: number) {
+  list(
+    userId: string,
+    currency: string | undefined,
+    limit: number,
+    offset: number,
+  ) {
     return this.runs.list(userId, currency, limit, offset);
   }
 
@@ -210,11 +347,23 @@ export class ForecastService {
   async compare(userId: string, input: CompareInput): Promise<Comparison> {
     assertHorizon(input.horizon);
     const definition: ScenarioDefinition = input.overrides
-      ? { key: 'CUSTOM', name: 'Unsaved scenario', base: input.base ?? 'BASELINE', overrides: input.overrides.map(toEngineOverride) }
+      ? {
+          key: 'CUSTOM',
+          name: 'Unsaved scenario',
+          base: input.base ?? 'BASELINE',
+          overrides: input.overrides.map(toEngineOverride),
+        }
       : await this.scenarios.definition(userId, input.scenario);
-    const baselineDefinition = await this.scenarios.definition(userId, 'BASELINE');
+    const baselineDefinition = await this.scenarios.definition(
+      userId,
+      'BASELINE',
+    );
     const prepared = await this.engine.prepare(userId, input.currency);
-    const baseline = this.engine.run(prepared, input.horizon, baselineDefinition);
+    const baseline = this.engine.run(
+      prepared,
+      input.horizon,
+      baselineDefinition,
+    );
     const scenario = this.engine.run(prepared, input.horizon, definition);
     return {
       baseline,
@@ -227,7 +376,10 @@ export class ForecastService {
   }
 
   values(runId: string) {
-    return Promise.all([this.runs.monthlyValues(runId), this.runs.categoryValues(runId)]);
+    return Promise.all([
+      this.runs.monthlyValues(runId),
+      this.runs.categoryValues(runId),
+    ]);
   }
 
   evaluations(runId: string) {
