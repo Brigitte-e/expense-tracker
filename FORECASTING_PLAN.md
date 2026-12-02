@@ -504,7 +504,7 @@ All migrations are additive. No existing table or column is changed.
 - [x] FORECASTING_MATH.md, FORECASTING_USAGE.md, FORECASTING_REPORT.md
 - [x] Advanced models evaluated for eligibility: training windows are 17–20 months, so seasonal ETS/SARIMA (≥ 24 months plus validation) cannot be validated and were not added. Selected models beat naive by 24–36% in one-month MAE on real data.
 - [x] Regression run: API unit tests (488 pass; 4 pre-existing parser failures) and the existing e2e smoke test (1/1)
-- [ ] End-to-end HTTP tests for the new endpoints
+- [x] End-to-end HTTP tests (`api/test/forecasting.e2e-spec.ts`, 11 tests) against an in-memory PGlite database with the real migrations and a fake inflation provider; `DATABASE_POOL_MAX` added for its single-connection server
 - [x] Signed-in browser check of `/forecasting` (headless Chromium with a locally signed 1-hour token): Overview tiles, cash-flow chart, risk section, prediction bands, goals with predictions, goal form validation; no console errors
 - [x] Fixes from that check:
   - Concurrent `latest` and `simulate` requests for a new run collided (duplicate monthly values → 503 and a FAILED run). `resolve` now shares the in-flight lock with `generate`, and losing a cross-process race reuses the winner's run.

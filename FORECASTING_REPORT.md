@@ -6,7 +6,7 @@ Branch `feat/predictions`, 7 commits from `2524f50` to `82e68ed`, plus this docu
 
 Phases 1–5 of the brief are implemented and verified with unit tests and against the real database. Phase 6 adds documentation only: no advanced model could be validated on the available history (see Limitations).
 
-**Not yet done:** end-to-end tests for the new endpoints.
+Nothing from the brief is outstanding.
 
 ## Completed functionality
 
@@ -63,6 +63,7 @@ All migrations are additive and none changes an existing table. All four are **a
 ## New dependencies
 
 - `@nestjs/schedule` (API): the official NestJS scheduler, used for the daily inflation sync. It can be turned off with `INFLATION_SYNC_ENABLED=false`.
+- `@electric-sql/pglite` and `@electric-sql/pglite-socket` (API, **dev only**): an in-memory Postgres for the end-to-end tests. They were already in the lockfile through Prisma, and are pinned to those versions.
 - No other dependencies were added. Eurostat is called with native `fetch`, and decimal arithmetic uses integer minor units.
 
 ## Test results
@@ -72,7 +73,7 @@ Results at the time of writing:
 | Check | Result |
 |---|---|
 | API unit tests | 496 tests in 52 suites: **492 pass**. The 4 failing suites are pre-existing import-parser tests that need sample statements missing from `src/test-data`. |
-| API end-to-end tests | 1/1 pass. This is the existing smoke test; the new endpoints have no end-to-end tests. |
+| API end-to-end tests | **12/12 pass**: 11 forecasting HTTP tests plus the existing smoke test, against a throwaway in-memory Postgres (PGlite) with the real migrations. The race test fails on the pre-fix code, as intended. |
 | API lint (`oxlint`) and build (`nest build`) | clean |
 | Web `tsc` (source files) and ESLint | clean |
 | Web production build | passes |
@@ -125,7 +126,6 @@ All 35 required cases have unit coverage. The spec descriptions start with the c
 
 ## Incomplete functionality
 
-- End-to-end HTTP tests for the forecasting, inflation, recurring and goals endpoints.
 - Brief Step 9.9 advanced models: deliberately not implemented (see above).
 
 ## Recommended future improvements
@@ -136,4 +136,3 @@ All 35 required cases have unit coverage. The spec descriptions start with the c
 4. **More uncertainty:** add amount variability for variable recurring payments, and a salary-change model, both from history.
 5. **Real-time vintages:** store Eurostat revisions with dates, so backtests use only the figures available at the time.
 6. **Another currency:** a CPI provider for UAH (for example, the State Statistics Service of Ukraine) through the existing `InflationProvider` interface.
-7. **End-to-end tests:** Supertest specs for the new endpoints, including authorization.

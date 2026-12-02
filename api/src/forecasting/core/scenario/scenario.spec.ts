@@ -62,7 +62,7 @@ function run(definition: ScenarioDefinition) {
 
 const custom = (overrides: ScenarioDefinition['overrides']): ScenarioDefinition => ({ key: 'CUSTOM', name: 'Test', base: 'BASELINE', overrides });
 const rentKey = patternKey('EUR', 'OUTFLOW', 'RENT ACME');
-const category = (month: { categories: { category: string; totalMinor: number }[] }, name: string) =>
+const category = <T extends { category: string }>(month: { categories: T[] }, name: string): T =>
   month.categories.find((row) => row.category === name)!;
 
 describe('scenario engine', () => {

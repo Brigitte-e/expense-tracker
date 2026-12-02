@@ -17,6 +17,7 @@ How to run, use and read the expense tracker's forecasts. The methods and formul
    | `INFLATION_SYNC_ENABLED` | `true` | Daily Eurostat sync at 06:30 Europe/Madrid. Set `false` where the process is not long-lived; data is still refreshed on demand. |
    | `INFLATION_HISTORY_START` | `2015-01` | First month fetched from Eurostat. |
    | `INFLATION_HTTP_TIMEOUT_MS` | provider default | Timeout per Eurostat request. |
+   | `DATABASE_POOL_MAX` | driver default (10) | Maximum pooled database connections. The e2e tests set it to 1. |
 
 3. **Start the API and the web app as usual**, then open **Forecasting** in the side menu. The first visit downloads official inflation data for your inflation country, which takes a few seconds.
 
@@ -179,6 +180,21 @@ POST /financial-goals
 ```
 
 Unsupported currencies return `422` with the reason. Invalid input returns `400`. Another user's resources return `404`.
+
+## Testing
+
+Run from `api/`:
+
+```bash
+pnpm test                     # unit tests (Jest)
+pnpm test -- --runInBand src/forecasting src/inflation src/recurring src/forecast src/goals
+pnpm test:e2e                 # HTTP end-to-end tests
+```
+
+The end-to-end tests:
+- start a throwaway in-memory Postgres (PGlite, in `test/support/global-setup.ts`), apply the repository's real migrations with `--no-advance-ref`, and boot the whole application against it;
+- never touch the database in `.env`, never write migration refs, and never call Eurostat (a fake provider supplies a synthetic 3%-a-year index);
+- create two users through the API, add 18 months of manual transactions, and cover authentication, validation, forecasts (storage, reuse, invalidation), scenarios, the `latest`/`simulate` race, simulations, goals, recurring payments and isolation between users.
 
 ## Troubleshooting
 
