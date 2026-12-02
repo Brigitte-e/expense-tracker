@@ -24,6 +24,14 @@ export class ScheduledChangeDto {
   amount: number;
 }
 
+export class ScheduledChangeInputDto {
+  @ApiProperty({ type: String, example: '2027-01' })
+  effectiveMonth: string;
+
+  @ApiProperty({ type: String, example: '33.00', description: 'Decimal amount per payment' })
+  amount: string;
+}
+
 export class RecurringPatternDto {
   @ApiProperty({ type: String })
   key: string;
@@ -120,8 +128,8 @@ export class UpdateRecurringBody {
   @ApiProperty({ type: String, required: false, nullable: true })
   endDate?: string | null;
 
-  @ApiProperty({ type: [ScheduledChangeDto], required: false })
-  scheduledChanges?: { effectiveMonth: string; amount: string }[];
+  @ApiProperty({ type: [ScheduledChangeInputDto], required: false })
+  scheduledChanges?: ScheduledChangeInputDto[];
 
   @ApiProperty({ type: Boolean, required: false, nullable: true })
   isSalary?: boolean | null;
@@ -158,8 +166,8 @@ export class CreateRecurringBody {
   @ApiProperty({ type: String, required: false, nullable: true })
   endDate?: string | null;
 
-  @ApiProperty({ type: [ScheduledChangeDto], required: false })
-  scheduledChanges?: { effectiveMonth: string; amount: string }[];
+  @ApiProperty({ type: [ScheduledChangeInputDto], required: false })
+  scheduledChanges?: ScheduledChangeInputDto[];
 
   @ApiProperty({ type: Boolean, required: false, nullable: true })
   isSalary?: boolean | null;

@@ -237,14 +237,81 @@ Assumptions to revisit:
 - **Models chosen** include damped Holt and MA6 for groceries (WAPE 0.06–0.13), Croston for transport and beauty, and MA3 for education.
 - **Main limitation:** OTHER holds about €1,600–3,700 a month of large uncategorized transfers, including a single €16k month. Its mean-model forecast drives projected savings negative (about −€730 a month). Categorizing these transfers, or marking them as TRANSFER or INVESTMENT, is the fix. Robust or outlier models are Phase 6 candidates.
 
+## 4d. Application integration (Steps 15, 18–21)
+
+**Scenarios** (`core/scenario/scenario.ts`):
+- **Overrides:**
+  - INFLATION (from a month) and CATEGORY_INFLATION
+  - SALARY_CHANGE (by % or to an amount) and SALARY_GROWTH
+  - INCOME_LOSS (months)
+  - CATEGORY_SPENDING (± %)
+  - RECURRING_CHANGE (± amount or %), RECURRING_CANCEL, RECURRING_NEW (subscriptions, loan repayments, investment plans, income)
+  - ONE_TIME (planned purchase, travel, emergency, bonus, other flow)
+- Every override has an effective month.
+- **Precedence is deterministic:** list order, so a later override wins for the same target and month; category inflation beats general inflation; a later trajectory point takes over.
+- Overrides change engine inputs only: copied patterns, inflation scenario, and adjustments (category factors, one-time items, income-loss months, salary function). Stored transactions are never touched (test 29).
+- `compareForecasts` gives month-by-month differences in expenses, savings, accumulated savings, liquid balance and real balance.
+
+**Persistence** (migration `20261202T1322_forecast_runs`):
+- Tables: `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios`.
+- Values cascade when their run is deleted.
+- A run stores:
+  - the as-of day, horizon, scenario, fingerprint, model version, country and reference month
+  - the training window and data quality
+  - its inputs (settings, balance, inflation sync status, scenario definition, seed placeholder)
+  - a summary (assumptions, warnings, model summaries with explanations)
+- Money columns are `numeric(19,4)`. A run's values are written in one DB transaction.
+- Unique key: (user, currency, scenarioKey, horizon, fingerprint).
+
+**Freshness and recalculation** (Step 20):
+- The fingerprint is a sha256 of every input: normalized transactions (classification, transfer and refund links), merged recurring patterns and user decisions, category mappings, every price series used, settings including balance and manual rate, scenario, horizon, engine version and calendar month.
+- `GET /forecast/latest` recomputes the fingerprint each time:
+  - Same inputs: the stored run is reused, with no duplicate.
+  - Changed inputs: a new run is computed and older runs are marked STALE (test 31).
+- Changed inputs include imports, corrections, category changes, recurring decisions, new inflation figures, mapping and settings changes, scenario edits and a new month. No separate event wiring is needed.
+- Concurrent requests share one computation, which acts as the debounce.
+- Failure: the run is marked FAILED and the last COMPLETED or STALE run is returned with `fresh: false` and a REFRESH_FAILED warning. With no earlier run the response is 503.
+- Statuses: RUNNING, COMPLETED, STALE, FAILED. PENDING is reserved.
+- Computation is synchronous in the request, because the app has no job queue and a run takes well under a second after data loading. The daily inflation cron keeps official data current.
+
+**API**, all user-scoped, with currencies limited to those with official inflation (422 otherwise):
+- `GET/PATCH /forecast/settings`
+- `GET /forecast/history`: actual months with forecast definitions and COMPLETE/INCOMPLETE/MISSING status
+- `GET /forecast/latest`, `POST /forecast/generate`
+- `GET /forecast/runs` (paginated)
+- `GET/POST /forecast/scenarios`, `PATCH/DELETE /forecast/scenarios/:id`, `POST /forecast/scenarios/compare` (in memory, nothing stored)
+- `GET /forecast/:id`, `/:id/categories`, `/:id/accuracy`, `/:id/explanations`
+
+Horizons are {1, 3, 6, 12, 24, 36, 60}. Months carry an uncertainty label: LOW ≤3, MEDIUM ≤12, HIGH ≤24, VERY_HIGH after that.
+
+**Web** (`web/src/app/(app)/forecasting/`, route added to `side-menu.tsx` and `proxy.ts`):
+- **Overview:**
+  - KPI tiles: next month, 12-month savings, savings rate, personal vs official inflation, balance and real balance, inflation cost.
+  - Cash-flow chart of actual complete months (solid, with gaps for incomplete or missing months) and the forecast (dashed), with a forecast boundary.
+  - Accumulated savings under baseline, lower and higher inflation, plus the balance when set.
+  - Income explanation, warnings and assumptions.
+- **Categories:** recent real average, prediction, trend, inflation rate and cost, model, typical error, and an expandable explanation with all candidate models' validation errors.
+- **Inflation:** personal vs official chart, contributions, coverage, data freshness, and the price/real spending decomposition.
+- **Recurring payments:** confirm, reject, cancel, reset or delete; edit an amount or schedule a price change; observed price changes.
+- **Scenarios:** what-if form (inflation, salary, recurring change, category change, planned purchase, income loss), comparison with tiles and chart, and saved scenarios.
+- **Settings:** starting balance and date, and inflation country.
+- Charts are plain SVG with tooltips and table fallbacks. Hooks are regenerated with Orval, and `invalidateTransactionData` also invalidates forecast queries.
+
+**Verification:**
+- API: 434 tests pass (the 4 failing suites are the pre-existing parser ones). Lint and build are clean.
+- Web: `tsc`, `eslint` and `next build` pass. The build ran as `--webpack` on a scratch copy, because the local `.next/cache/turbopack` contains duplicate "… 2" files that break Turbopack's cache and the user's dev server is using `.next`.
+- Real data: the compare endpoint and DTOs work. Inflation at 6% plus restaurants −20% changes 12-month savings by −€656 and −€167, and UAH is rejected with 422.
+- **Pending:** persistence on the hosted DB (the `forecast_runs` migration must be applied) and a signed-in browser check of `/forecasting`.
+
 ## 5. Database migrations
 
 | Migration | Phase | Contents | Status |
 |---|---|---|---|
-| `20261202T1220_forecast_foundation` | 1 | `forecast_settings`, `transaction_classification_overrides` (cascade on transaction delete) | planned and checked; **not yet applied** to the hosted DB |
-| `20261202T1234_inflation` | 2 | `inflation_observations` (unique dataset+country+coicop+period), `inflation_sync_state` (unique source+country), `inflation_category_mappings` (unique user+category) | planned and checked; **not yet applied** |
-| `20261202T1253_recurring_patterns` | 3 | `recurring_patterns` (unique user+key) | planned and checked; **not yet applied** |
-| forecast runs | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | pending |
+| `20261202T1234_inflation` | 1–2 | `forecast_settings`, `transaction_classification_overrides`, `inflation_observations`, `inflation_sync_state`, `inflation_category_mappings` | applied |
+| `20261202T1253_recurring_patterns` | 3 | `recurring_patterns` (unique user+key) | applied |
+
+The Phase 1 migration `20261202T1220_forecast_foundation` was removed (commit a28885a). It was never applied, and the inflation migration had already been planned from the database ref with the same parent and the same tables. Later migrations are planned with `--from <latest migration>`.
+| `20261202T1322_forecast_runs` | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | planned (`--from` latest) and checked; **not yet applied** |
 | goals | 5 | `financial_goals` | pending |
 
 All migrations are additive. No existing table or column is changed.
@@ -359,8 +426,12 @@ All migrations are additive. No existing table or column is changed.
 - [ ] Forecast HTTP API and persistence (Phase 4)
 
 ### Phase 4: Application integration
-- [ ] Scenario engine, persistence, REST API, freshness and recalculation
-- [ ] Forecasting dashboard
+- [x] Scenario engine with dated overrides, deterministic precedence and comparison (test 29)
+- [x] Forecast persistence with fingerprint, versioning, statuses and failure fallback (tests 24, 31; repository logic unit-tested)
+- [x] REST API: settings, history, latest, generate, runs, scenarios, compare, run detail, accuracy, explanations; user-scoped (test 30)
+- [x] Forecasting dashboard: overview, categories, inflation, recurring, scenarios, settings; empty, error and stale states
+- [ ] Apply `20261202T1322_forecast_runs` and verify persistence on real data
+- [ ] Signed-in browser check of `/forecasting`
 
 ### Phase 5: Probabilistic forecasting and goals
 - [ ] Monte Carlo, intervals, goals and probabilities

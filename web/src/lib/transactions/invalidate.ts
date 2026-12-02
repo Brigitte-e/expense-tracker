@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { invalidateForecastData } from '@/lib/forecast/invalidate';
 import { getCategoriesControllerFindAllQueryKey } from '@/lib/api/generated/endpoints/categories/categories';
 import { getImportsControllerFindAllQueryKey } from '@/lib/api/generated/endpoints/imports/imports';
 import {
@@ -23,4 +24,6 @@ export function invalidateTransactionData(queryClient: QueryClient) {
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }
+  // Forecasts depend on transactions, categories and imports too.
+  invalidateForecastData(queryClient);
 }

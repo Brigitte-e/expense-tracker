@@ -33,6 +33,30 @@ export const ALLOWED_HORIZONS = [1, 3, 6, 12, 24, 36, 60] as const;
 /** Category key for expenses outside consumer prices (loan interest). */
 export const NON_CONSUMPTION_CATEGORY = 'LOAN INTEREST';
 
+/** A one-time future cash flow (planned purchase, bonus, emergency, …). */
+export interface OneTimeItem {
+  month: MonthKey;
+  /** EXPENSE counts in expenses, INCOME in income, OTHER only in liquidity. */
+  kind: 'EXPENSE' | 'INCOME' | 'OTHER';
+  /** Positive amount in minor units; OTHER uses `direction`. */
+  amountMinor: Minor;
+  direction: 'INFLOW' | 'OUTFLOW';
+  /** Expense category for EXPENSE items. */
+  category: string | null;
+  label: string;
+}
+
+/** Scenario adjustments applied on top of the statistical forecast. */
+export interface EngineAdjustments {
+  /** Multiplier on a category's residual (non-recurring) spending in a month. */
+  categoryFactor?: (category: string, month: MonthKey) => number;
+  oneTime?: readonly OneTimeItem[];
+  /** True for months without salary or other variable income. */
+  incomeLoss?: (month: MonthKey) => boolean;
+  /** Recurring salary in a month, given its base amount (minor units). */
+  salary?: (month: MonthKey, baseMinor: number) => number;
+}
+
 export interface EngineInput {
   currency: string;
   today: DayKey;
@@ -52,6 +76,7 @@ export interface EngineInput {
   startingBalance: { amountMinor: Minor; asOf: DayKey } | null;
   /** Annual growth applied to recurring salary (default 0: no automatic raise). */
   salaryGrowthAnnual?: number;
+  adjustments?: EngineAdjustments;
 }
 
 export interface CategoryMonthForecast {
@@ -64,6 +89,8 @@ export interface CategoryMonthForecast {
   variableRealMinor: Minor;
   /** Model forecast at projected prices. */
   variableNominalMinor: Minor;
+  /** Scenario one-time expenses (nominal, not inflated). */
+  oneTimeMinor: Minor;
   /** True when the variable part comes from an intermittent-spending model. */
   intermittent: boolean;
   totalMinor: Minor;
@@ -84,6 +111,7 @@ export interface MonthForecast {
   incomeMinor: Minor;
   fixedIncomeMinor: Minor;
   variableIncomeMinor: Minor;
+  oneTimeIncomeMinor: Minor;
   expensesMinor: Minor;
   fixedExpensesMinor: Minor;
   variableExpensesMinor: Minor;
@@ -229,7 +257,11 @@ export function buildForecast(input: EngineInput): ForecastResult {
     else if (row.flowClass === 'INCOME') residualIncome.set(row.month, (residualIncome.get(row.month) ?? 0) + row.signedMinor);
   }
 
+  const adjustments = input.adjustments ?? {};
   const categories = new Set<string>(residualExpenses.keys());
+  for (const item of adjustments.oneTime ?? []) {
+    if (item.kind === 'EXPENSE' && item.category) categories.add(item.category);
+  }
   for (const pattern of modeled) {
     if (pattern.direction === 'OUTFLOW' && (pattern.flowClass === 'CONSUMPTION' || pattern.flowClass === 'NON_CONSUMPTION_EXPENSE')) {
       categories.add(pattern.flowClass === 'CONSUMPTION' ? pattern.category : NON_CONSUMPTION_CATEGORY);
@@ -408,8 +440,14 @@ export function buildForecast(input: EngineInput): ForecastResult {
       if (count === 0) continue;
       const amount = count * amountIn(pattern, month);
       if (pattern.direction === 'INFLOW' && pattern.flowClass === 'INCOME') {
-        const raise = pattern.salaryLike && growth !== 0 ? Math.pow(1 + growth, (index + 1) / 12) : 1;
-        fixedIncome += amount * raise;
+        if (pattern.salaryLike) {
+          if (adjustments.incomeLoss?.(month)) continue;
+          const raise = growth !== 0 ? Math.pow(1 + growth, (index + 1) / 12) : 1;
+          const base = amount * raise;
+          fixedIncome += adjustments.salary ? adjustments.salary(month, base) : base;
+        } else {
+          fixedIncome += amount;
+        }
       } else if (pattern.flowClass === 'INCOME') {
         taxes += amount; // recurring tax payments reduce disposable income
       } else if (pattern.flowClass === 'CONSUMPTION' || pattern.flowClass === 'NON_CONSUMPTION_EXPENSE') {
@@ -435,7 +473,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
     for (const summary of summaries) {
       const category = summary.category;
       const projection = projectionFor(category);
-      const real = variableReal.get(category)![index];
+      const real = variableReal.get(category)![index] * (adjustments.categoryFactor?.(category, month) ?? 1);
       const price = projection?.priceAt(month);
       const nominal = projection && price && projection.referencePrice ? (real * price) / projection.referencePrice : real;
       const frozen =
@@ -451,14 +489,19 @@ export function buildForecast(input: EngineInput): ForecastResult {
       const fixedMinor = Math.round(recurring.fixed);
       const variableRecurringMinor = Math.round(recurring.variable);
       const variableNominalMinor = Math.round(nominal);
-      const totalMinor = fixedMinor + variableRecurringMinor + variableNominalMinor;
-      const totalWithoutInflationMinor = fixedMinor + Math.round(recurring.variableFrozen) + Math.round(frozen);
+      const oneTimeMinor = (adjustments.oneTime ?? [])
+        .filter((item) => item.kind === 'EXPENSE' && item.month === month && item.category === category)
+        .reduce((sum, item) => sum + item.amountMinor, 0);
+      const totalMinor = fixedMinor + variableRecurringMinor + variableNominalMinor + oneTimeMinor;
+      const totalWithoutInflationMinor =
+        fixedMinor + Math.round(recurring.variableFrozen) + Math.round(frozen) + oneTimeMinor;
       categoriesOut.push({
         category,
         fixedMinor,
         variableRecurringMinor,
         variableRealMinor: Math.round(real),
         variableNominalMinor,
+        oneTimeMinor,
         intermittent: summary.modelId === 'intermittent' || summary.modelId === 'croston_sba',
         totalMinor,
         totalWithoutInflationMinor,
@@ -472,8 +515,14 @@ export function buildForecast(input: EngineInput): ForecastResult {
     }
 
     const fixedIncomeMinor = Math.round(fixedIncome - taxes);
-    const variableIncomeMinor = Math.round(incomeForecast[index]);
-    const income = fixedIncomeMinor + variableIncomeMinor;
+    const variableIncomeMinor = adjustments.incomeLoss?.(month) ? 0 : Math.round(incomeForecast[index]);
+    let oneTimeIncomeMinor = 0;
+    for (const item of adjustments.oneTime ?? []) {
+      if (item.month !== month) continue;
+      if (item.kind === 'INCOME') oneTimeIncomeMinor += item.amountMinor;
+      else if (item.kind === 'OTHER') otherFlows += item.direction === 'INFLOW' ? item.amountMinor : -item.amountMinor;
+    }
+    const income = fixedIncomeMinor + variableIncomeMinor + oneTimeIncomeMinor;
     const savings = income - expenses;
     accumulated += savings;
     const otherCashFlowsMinor = Math.round(otherFlows);
@@ -491,6 +540,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
       incomeMinor: income,
       fixedIncomeMinor,
       variableIncomeMinor,
+      oneTimeIncomeMinor,
       expensesMinor: expenses,
       fixedExpensesMinor: fixedExpenses,
       variableExpensesMinor: expenses - fixedExpenses,

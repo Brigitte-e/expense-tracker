@@ -1,0 +1,198 @@
+import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { addMonths, monthOfDay } from '../forecasting/core/calendar';
+import { ENGINE_VERSION } from '../forecasting/core/projection/engine';
+import { compareForecasts, type ScenarioComparison, type ScenarioDefinition } from '../forecasting/core/scenario/scenario';
+import { ForecastDataService } from '../forecasting/forecast-data.service';
+import { assertHorizon, ForecastEngineService, type PreparedForecast, type ScenarioForecast } from './forecast-engine.service';
+import { ForecastRunsRepository, type RunKey, type RunSummary } from './forecast-runs.repository';
+import { ForecastScenariosService } from './forecast-scenarios.service';
+import { toEngineOverride, type CompareInput } from './scenario.pipes';
+
+export interface RunRequest {
+  currency: string;
+  horizon?: number;
+  scenario?: string;
+}
+
+export interface RunHandle {
+  runId: string;
+  /** False when the returned run predates the latest inputs (e.g. a failed refresh). */
+  fresh: boolean;
+  /** Set when the latest refresh failed and an older run is returned. */
+  refreshError: string | null;
+}
+
+export interface Comparison {
+  baseline: ScenarioForecast;
+  scenario: ScenarioForecast;
+  definition: ScenarioDefinition;
+  difference: ScenarioComparison;
+  baselineSummary: RunSummary;
+  scenarioSummary: RunSummary;
+}
+
+type Stored = NonNullable<Awaited<ReturnType<ForecastRunsRepository['get']>>>;
+
+export function summaryOf(result: ScenarioForecast, prepared: PreparedForecast, scenario: ScenarioDefinition): RunSummary {
+  const latest = prepared.personal.latest;
+  return {
+    assumptions: result.assumptions,
+    warnings: result.warnings,
+    startingBalanceMinor: result.startingBalanceMinor,
+    modeledPatterns: result.modeledPatterns,
+    income: (({ evaluations: _evaluations, ...rest }) => rest)(result.income),
+    categories: result.categories.map(({ evaluations: _evaluations, ...rest }) => rest),
+    scenario: {
+      key: scenario.key,
+      name: scenario.name,
+      base: scenario.base,
+      descriptions: result.scenarioDescriptions,
+    },
+    personalInflation: {
+      month: latest?.month ?? null,
+      yearOverYear: latest?.yearOverYear ?? null,
+      official: latest?.officialYearOverYear ?? null,
+      coverage: prepared.personal.coverage,
+    },
+  };
+}
+
+/**
+ * Generates, reuses and versions forecast runs.
+ *
+ * A run's fingerprint covers every input (transactions, categories, recurring
+ * decisions, inflation data, settings, scenario, month). Reading the latest
+ * forecast recomputes the fingerprint: identical inputs reuse the stored run,
+ * changed inputs (an import, an edit, a new month, new inflation figures…)
+ * trigger a new run and mark older ones STALE. If a run fails, the last
+ * successful run is returned with its age.
+ */
+@Injectable()
+export class ForecastService {
+  private readonly logger = new Logger(ForecastService.name);
+  private readonly inFlight = new Map<string, Promise<RunHandle>>();
+
+  constructor(
+    private readonly engine: ForecastEngineService,
+    private readonly runs: ForecastRunsRepository,
+    private readonly scenarios: ForecastScenariosService,
+    private readonly data: ForecastDataService,
+  ) {}
+
+  private async key(userId: string, request: RunRequest): Promise<RunKey> {
+    const horizon = request.horizon ?? (await this.data.loadSettings(userId)).defaultHorizon;
+    assertHorizon(horizon);
+    return { userId, currency: request.currency.toUpperCase(), scenarioKey: request.scenario ?? 'BASELINE', horizon };
+  }
+
+  /** The newest run, refreshed when its inputs changed (unless `refresh` is false). */
+  async latest(userId: string, request: RunRequest, refresh = true): Promise<RunHandle> {
+    if (!refresh) {
+      const key = await this.key(userId, request);
+      const run = await this.runs.latestUsable(key);
+      if (run) return { runId: run.id, fresh: run.status === 'COMPLETED', refreshError: null };
+    }
+    return this.generate(userId, request);
+  }
+
+  /** Computes (or reuses) the run for the current inputs. Concurrent calls share one computation. */
+  async generate(userId: string, request: RunRequest): Promise<RunHandle> {
+    const key = await this.key(userId, request);
+    const id = `${key.userId}|${key.currency}|${key.scenarioKey}|${key.horizon}`;
+    const running = this.inFlight.get(id);
+    if (running) return running;
+    const run = this.compute(key).finally(() => this.inFlight.delete(id));
+    this.inFlight.set(id, run);
+    return run;
+  }
+
+  private async compute(key: RunKey): Promise<RunHandle> {
+    const definition = await this.scenarios.definition(key.userId, key.scenarioKey);
+    const prepared = await this.engine.prepare(key.userId, key.currency);
+    const fingerprint = this.engine.fingerprint(prepared, key.horizon, definition);
+
+    const existing = await this.runs.findByFingerprint(key, fingerprint);
+    if (existing && (existing.status === 'COMPLETED' || existing.status === 'STALE')) {
+      if (existing.status === 'STALE') await this.runs.setStatus(key.userId, existing.id, 'COMPLETED');
+      await this.runs.markOthersStale(key, existing.id);
+      return { runId: existing.id, fresh: true, refreshError: null };
+    }
+
+    const { context } = prepared;
+    const runId =
+      existing?.id ??
+      (
+        await this.runs.create(key, {
+          fingerprint,
+          scenarioName: definition.name,
+          asOf: context.today,
+          firstMonth: addMonths(monthOfDay(context.today), 1),
+          modelVersion: ENGINE_VERSION,
+          country: context.settings.inflationCountry,
+          inputs: {
+            asOf: context.today,
+            timezone: context.settings.timezone,
+            country: context.settings.inflationCountry,
+            startingBalance: prepared.startingBalance,
+            manualInflation: context.manualAnnualRate,
+            inflation: context.official,
+            scenario: definition,
+            seed: null,
+          },
+        })
+      ).id;
+    if (existing) await this.runs.setStatus(key.userId, runId, 'RUNNING');
+
+    try {
+      const result = this.engine.run(prepared, key.horizon, definition);
+      await this.runs.saveResult(key.userId, runId, result, summaryOf(result, prepared, definition));
+      await this.runs.markOthersStale(key, runId);
+      return { runId, fresh: true, refreshError: null };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Forecast failed';
+      this.logger.warn(`Forecast run ${runId} failed: ${message}`);
+      await this.runs.setStatus(key.userId, runId, 'FAILED', message.slice(0, 500));
+      const previous = await this.runs.latestUsable(key);
+      if (previous) return { runId: previous.id, fresh: false, refreshError: message };
+      throw new ServiceUnavailableException(`The forecast could not be computed: ${message}`);
+    }
+  }
+
+  async get(userId: string, id: string): Promise<Stored> {
+    const run = await this.runs.get(userId, id);
+    if (!run) throw new NotFoundException(`Forecast ${id} not found`);
+    return run;
+  }
+
+  list(userId: string, currency: string | undefined, limit: number, offset: number) {
+    return this.runs.list(userId, currency, limit, offset);
+  }
+
+  /** Baseline vs a scenario, computed in memory from the same inputs. */
+  async compare(userId: string, input: CompareInput): Promise<Comparison> {
+    assertHorizon(input.horizon);
+    const definition: ScenarioDefinition = input.overrides
+      ? { key: 'CUSTOM', name: 'Unsaved scenario', base: input.base ?? 'BASELINE', overrides: input.overrides.map(toEngineOverride) }
+      : await this.scenarios.definition(userId, input.scenario);
+    const baselineDefinition = await this.scenarios.definition(userId, 'BASELINE');
+    const prepared = await this.engine.prepare(userId, input.currency);
+    const baseline = this.engine.run(prepared, input.horizon, baselineDefinition);
+    const scenario = this.engine.run(prepared, input.horizon, definition);
+    return {
+      baseline,
+      scenario,
+      definition,
+      difference: compareForecasts(baseline, scenario),
+      baselineSummary: summaryOf(baseline, prepared, baselineDefinition),
+      scenarioSummary: summaryOf(scenario, prepared, definition),
+    };
+  }
+
+  values(runId: string) {
+    return Promise.all([this.runs.monthlyValues(runId), this.runs.categoryValues(runId)]);
+  }
+
+  evaluations(runId: string) {
+    return this.runs.evaluations(runId);
+  }
+}
