@@ -33,7 +33,7 @@ const amountFormat = new Intl.NumberFormat('en', {
   maximumFractionDigits: 4,
 });
 
-function formatCurrency(amount: number, currency: string): string {
+export function formatCurrency(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat('en', { style: 'currency', currency }).format(
       amount,

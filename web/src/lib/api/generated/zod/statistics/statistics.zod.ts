@@ -8,9 +8,63 @@
 import * as zod from 'zod';
 
 
-export const StatisticsControllerSummaryResponse = zod.unknown()
+export const StatisticsControllerCurrenciesResponseItem = zod.object({
+  "currency": zod.string(),
+  "count": zod.number().describe('How many transactions use it.')
+})
+export const StatisticsControllerCurrenciesResponse = zod.array(StatisticsControllerCurrenciesResponseItem)
 
-export const StatisticsControllerByCategoryResponse = zod.unknown()
+export const statisticsControllerSummaryQueryCurrencyRegExp = new RegExp('^[A-Z]{3}$');
 
-export const StatisticsControllerMonthlyResponse = zod.unknown()
+
+export const StatisticsControllerSummaryQueryParams = zod.object({
+  "currency": zod.string().regex(statisticsControllerSummaryQueryCurrencyRegExp).optional().describe('Only transactions in this currency. Without it, every currency is added together.')
+})
+
+export const StatisticsControllerSummaryResponse = zod.object({
+  "income": zod.number(),
+  "expenses": zod.number(),
+  "balance": zod.number()
+})
+
+export const statisticsControllerByCategoryQueryCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const StatisticsControllerByCategoryQueryParams = zod.object({
+  "currency": zod.string().regex(statisticsControllerByCategoryQueryCurrencyRegExp).optional().describe('Only transactions in this currency. Without it, every currency is added together.')
+})
+
+export const StatisticsControllerByCategoryResponseItem = zod.object({
+  "category": zod.string(),
+  "amount": zod.number()
+})
+export const StatisticsControllerByCategoryResponse = zod.array(StatisticsControllerByCategoryResponseItem)
+
+export const statisticsControllerMonthlyQueryCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const StatisticsControllerMonthlyQueryParams = zod.object({
+  "currency": zod.string().regex(statisticsControllerMonthlyQueryCurrencyRegExp).optional().describe('Only transactions in this currency. Without it, every currency is added together.')
+})
+
+export const StatisticsControllerMonthlyResponseItem = zod.object({
+  "month": zod.string().describe('YYYY-MM'),
+  "income": zod.number(),
+  "expenses": zod.number()
+})
+export const StatisticsControllerMonthlyResponse = zod.array(StatisticsControllerMonthlyResponseItem)
+
+export const statisticsControllerMonthlyByCategoryQueryCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const StatisticsControllerMonthlyByCategoryQueryParams = zod.object({
+  "currency": zod.string().regex(statisticsControllerMonthlyByCategoryQueryCurrencyRegExp).optional().describe('Only transactions in this currency. Without it, every currency is added together.')
+})
+
+export const StatisticsControllerMonthlyByCategoryResponseItem = zod.object({
+  "month": zod.string().describe('YYYY-MM'),
+  "category": zod.string(),
+  "amount": zod.number().describe('Expenses in that category that month.')
+})
+export const StatisticsControllerMonthlyByCategoryResponse = zod.array(StatisticsControllerMonthlyByCategoryResponseItem)
 
