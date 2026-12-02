@@ -20,6 +20,18 @@ import type {
   UseQueryResult
 } from '@tanstack/react-query';
 
+import type {
+  CategoryStatisticDto,
+  CurrencyStatisticDto,
+  MonthlyCategoryStatisticDto,
+  MonthlyStatisticDto,
+  StatisticsControllerByCategoryParams,
+  StatisticsControllerMonthlyByCategoryParams,
+  StatisticsControllerMonthlyParams,
+  StatisticsControllerSummaryParams,
+  StatisticsSummaryDto
+} from '../../model';
+
 import { apiFetch } from '../../../fetcher';
 import type { ErrorType } from '../../../fetcher';
 
@@ -43,17 +55,17 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getStatisticsControllerSummaryUrl = () => {
+export const getStatisticsControllerCurrenciesUrl = () => {
 
 
 
 
-  return `/statistics/summary`
+  return `/statistics/currencies`
 }
 
-export const statisticsControllerSummary = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const statisticsControllerCurrencies = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CurrencyStatisticDto[]> => {
 
-  return apiFetch<void>(getStatisticsControllerSummaryUrl(),
+  return apiFetch<CurrencyStatisticDto[]>(getStatisticsControllerCurrenciesUrl(),
   {
     ...options,
     method: 'GET'
@@ -66,23 +78,123 @@ export const statisticsControllerSummary = async ( options?: Parameters<typeof a
 
 
 
-export const getStatisticsControllerSummaryQueryKey = () => {
+export const getStatisticsControllerCurrenciesQueryKey = () => {
     return [
-    `/statistics/summary`
+    `/statistics/currencies`
     ] as const;
     }
 
 
-export const getStatisticsControllerSummaryQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getStatisticsControllerCurrenciesQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerSummaryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerCurrenciesQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerSummary>>> = ({ signal }) => statisticsControllerSummary({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerCurrencies>>> = ({ signal }) => statisticsControllerCurrencies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StatisticsControllerCurrenciesQueryResult = NonNullable<Awaited<ReturnType<typeof statisticsControllerCurrencies>>>
+export type StatisticsControllerCurrenciesQueryError = ErrorType<unknown>
+
+
+export function useStatisticsControllerCurrencies<TData = Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof statisticsControllerCurrencies>>,
+          TError,
+          Awaited<ReturnType<typeof statisticsControllerCurrencies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerCurrencies<TData = Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof statisticsControllerCurrencies>>,
+          TError,
+          Awaited<ReturnType<typeof statisticsControllerCurrencies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerCurrencies<TData = Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerCurrencies<TData = Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerCurrencies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStatisticsControllerCurrenciesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getStatisticsControllerSummaryUrl = (params?: StatisticsControllerSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/statistics/summary?${stringifiedParams}` : `/statistics/summary`
+}
+
+export const statisticsControllerSummary = async (params?: StatisticsControllerSummaryParams, options?: Parameters<typeof apiFetch>[1]): Promise<StatisticsSummaryDto> => {
+
+  return apiFetch<StatisticsSummaryDto>(getStatisticsControllerSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStatisticsControllerSummaryQueryKey = (params?: StatisticsControllerSummaryParams,) => {
+    return [
+    `/statistics/summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getStatisticsControllerSummaryQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>(params?: StatisticsControllerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerSummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerSummary>>> = ({ signal }) => statisticsControllerSummary(params, { signal, ...requestOptions });
 
 
 
@@ -96,7 +208,7 @@ export type StatisticsControllerSummaryQueryError = ErrorType<unknown>
 
 
 export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>> & Pick<
+ params: undefined |  StatisticsControllerSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerSummary>>,
           TError,
@@ -106,7 +218,7 @@ export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>> & Pick<
+ params?: StatisticsControllerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerSummary>>,
           TError,
@@ -116,15 +228,15 @@ export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof statisticsControllerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getStatisticsControllerSummaryQueryOptions(options)
+  const queryOptions = getStatisticsControllerSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -136,17 +248,24 @@ export function useStatisticsControllerSummary<TData = Awaited<ReturnType<typeof
 
 
 
-export const getStatisticsControllerByCategoryUrl = () => {
+export const getStatisticsControllerByCategoryUrl = (params?: StatisticsControllerByCategoryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/statistics/by-category`
+  return stringifiedParams.length > 0 ? `/statistics/by-category?${stringifiedParams}` : `/statistics/by-category`
 }
 
-export const statisticsControllerByCategory = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const statisticsControllerByCategory = async (params?: StatisticsControllerByCategoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<CategoryStatisticDto[]> => {
 
-  return apiFetch<void>(getStatisticsControllerByCategoryUrl(),
+  return apiFetch<CategoryStatisticDto[]>(getStatisticsControllerByCategoryUrl(params),
   {
     ...options,
     method: 'GET'
@@ -159,23 +278,23 @@ export const statisticsControllerByCategory = async ( options?: Parameters<typeo
 
 
 
-export const getStatisticsControllerByCategoryQueryKey = () => {
+export const getStatisticsControllerByCategoryQueryKey = (params?: StatisticsControllerByCategoryParams,) => {
     return [
-    `/statistics/by-category`
+    `/statistics/by-category`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getStatisticsControllerByCategoryQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getStatisticsControllerByCategoryQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>(params?: StatisticsControllerByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerByCategoryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerByCategoryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerByCategory>>> = ({ signal }) => statisticsControllerByCategory({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerByCategory>>> = ({ signal }) => statisticsControllerByCategory(params, { signal, ...requestOptions });
 
 
 
@@ -189,7 +308,7 @@ export type StatisticsControllerByCategoryQueryError = ErrorType<unknown>
 
 
 export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>> & Pick<
+ params: undefined |  StatisticsControllerByCategoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerByCategory>>,
           TError,
@@ -199,7 +318,7 @@ export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typ
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>> & Pick<
+ params?: StatisticsControllerByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerByCategory>>,
           TError,
@@ -209,15 +328,15 @@ export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typ
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getStatisticsControllerByCategoryQueryOptions(options)
+  const queryOptions = getStatisticsControllerByCategoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -229,17 +348,24 @@ export function useStatisticsControllerByCategory<TData = Awaited<ReturnType<typ
 
 
 
-export const getStatisticsControllerMonthlyUrl = () => {
+export const getStatisticsControllerMonthlyUrl = (params?: StatisticsControllerMonthlyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/statistics/monthly`
+  return stringifiedParams.length > 0 ? `/statistics/monthly?${stringifiedParams}` : `/statistics/monthly`
 }
 
-export const statisticsControllerMonthly = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const statisticsControllerMonthly = async (params?: StatisticsControllerMonthlyParams, options?: Parameters<typeof apiFetch>[1]): Promise<MonthlyStatisticDto[]> => {
 
-  return apiFetch<void>(getStatisticsControllerMonthlyUrl(),
+  return apiFetch<MonthlyStatisticDto[]>(getStatisticsControllerMonthlyUrl(params),
   {
     ...options,
     method: 'GET'
@@ -252,23 +378,23 @@ export const statisticsControllerMonthly = async ( options?: Parameters<typeof a
 
 
 
-export const getStatisticsControllerMonthlyQueryKey = () => {
+export const getStatisticsControllerMonthlyQueryKey = (params?: StatisticsControllerMonthlyParams,) => {
     return [
-    `/statistics/monthly`
+    `/statistics/monthly`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getStatisticsControllerMonthlyQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getStatisticsControllerMonthlyQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>(params?: StatisticsControllerMonthlyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerMonthlyQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerMonthlyQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerMonthly>>> = ({ signal }) => statisticsControllerMonthly({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerMonthly>>> = ({ signal }) => statisticsControllerMonthly(params, { signal, ...requestOptions });
 
 
 
@@ -282,7 +408,7 @@ export type StatisticsControllerMonthlyQueryError = ErrorType<unknown>
 
 
 export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>> & Pick<
+ params: undefined |  StatisticsControllerMonthlyParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerMonthly>>,
           TError,
@@ -292,7 +418,7 @@ export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>> & Pick<
+ params?: StatisticsControllerMonthlyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof statisticsControllerMonthly>>,
           TError,
@@ -302,15 +428,115 @@ export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerMonthlyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useStatisticsControllerMonthly<TData = Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: StatisticsControllerMonthlyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthly>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getStatisticsControllerMonthlyQueryOptions(options)
+  const queryOptions = getStatisticsControllerMonthlyQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getStatisticsControllerMonthlyByCategoryUrl = (params?: StatisticsControllerMonthlyByCategoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/statistics/monthly-by-category?${stringifiedParams}` : `/statistics/monthly-by-category`
+}
+
+export const statisticsControllerMonthlyByCategory = async (params?: StatisticsControllerMonthlyByCategoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<MonthlyCategoryStatisticDto[]> => {
+
+  return apiFetch<MonthlyCategoryStatisticDto[]>(getStatisticsControllerMonthlyByCategoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStatisticsControllerMonthlyByCategoryQueryKey = (params?: StatisticsControllerMonthlyByCategoryParams,) => {
+    return [
+    `/statistics/monthly-by-category`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getStatisticsControllerMonthlyByCategoryQueryOptions = <TData = Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError = ErrorType<unknown>>(params?: StatisticsControllerMonthlyByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStatisticsControllerMonthlyByCategoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>> = ({ signal }) => statisticsControllerMonthlyByCategory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StatisticsControllerMonthlyByCategoryQueryResult = NonNullable<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>>
+export type StatisticsControllerMonthlyByCategoryQueryError = ErrorType<unknown>
+
+
+export function useStatisticsControllerMonthlyByCategory<TData = Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError = ErrorType<unknown>>(
+ params: undefined |  StatisticsControllerMonthlyByCategoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>,
+          TError,
+          Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerMonthlyByCategory<TData = Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError = ErrorType<unknown>>(
+ params?: StatisticsControllerMonthlyByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>,
+          TError,
+          Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerMonthlyByCategory<TData = Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError = ErrorType<unknown>>(
+ params?: StatisticsControllerMonthlyByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStatisticsControllerMonthlyByCategory<TData = Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError = ErrorType<unknown>>(
+ params?: StatisticsControllerMonthlyByCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof statisticsControllerMonthlyByCategory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStatisticsControllerMonthlyByCategoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

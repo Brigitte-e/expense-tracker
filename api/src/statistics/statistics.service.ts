@@ -3,6 +3,8 @@ import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   CategoryStatistic,
+  CurrencyStatistic,
+  MonthlyCategoryStatistic,
   MonthlyStatistic,
   StatisticsSummary,
 } from './interfaces/statistics.interface';
@@ -14,10 +16,29 @@ export class StatisticsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async summary(userId: string): Promise<StatisticsSummary> {
+  /** The currencies the user has transactions in, most used first. */
+  async currencies(userId: string): Promise<CurrencyStatistic[]> {
+    const rows = await this.prisma.client.orm.public.Transaction.where({
+      userId,
+    })
+      .groupBy('currency')
+      .aggregate((aggregate) => ({ count: aggregate.count() }));
+
+    return rows
+      .map(({ currency, count }) => ({ currency, count: Number(count) }))
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.currency.localeCompare(right.currency),
+      );
+  }
+
+  // Without a currency, the statistics add up every currency together.
+
+  async summary(userId: string, currency?: string): Promise<StatisticsSummary> {
     const [income, expenses] = await Promise.all([
-      this.sumByType(userId, 'INCOME'),
-      this.sumByType(userId, 'EXPENSE'),
+      this.sumByType(userId, 'INCOME', currency),
+      this.sumByType(userId, 'EXPENSE', currency),
     ]);
 
     return {
@@ -27,11 +48,14 @@ export class StatisticsService {
     };
   }
 
-  async byCategory(userId: string): Promise<CategoryStatistic[]> {
+  async byCategory(
+    userId: string,
+    currency?: string,
+  ): Promise<CategoryStatistic[]> {
     const [categoryOf, rows] = await Promise.all([
       this.categoriesService.loadMatcher(userId),
       this.prisma.client.orm.public.Transaction.where({
-        userId,
+        ...scope(userId, currency),
         type: 'EXPENSE',
       })
         .select('description', 'categoryId', 'amount')
@@ -50,10 +74,13 @@ export class StatisticsService {
       .sort((left, right) => right.amount - left.amount);
   }
 
-  async monthly(userId: string): Promise<MonthlyStatistic[]> {
-    const rows = await this.prisma.client.orm.public.Transaction.where({
-      userId,
-    })
+  async monthly(
+    userId: string,
+    currency?: string,
+  ): Promise<MonthlyStatistic[]> {
+    const rows = await this.prisma.client.orm.public.Transaction.where(
+      scope(userId, currency),
+    )
       .select('date', 'type', 'amount')
       .all();
 
@@ -82,12 +109,54 @@ export class StatisticsService {
       }));
   }
 
+  /** Expenses per category per month, oldest month first, largest first within it. */
+  async monthlyByCategory(
+    userId: string,
+    currency?: string,
+  ): Promise<MonthlyCategoryStatistic[]> {
+    const [categoryOf, rows] = await Promise.all([
+      this.categoriesService.loadMatcher(userId),
+      this.prisma.client.orm.public.Transaction.where({
+        ...scope(userId, currency),
+        type: 'EXPENSE',
+      })
+        .select('date', 'description', 'categoryId', 'amount')
+        .all(),
+    ]);
+
+    const totals = new Map<string, Map<string, number>>();
+    for (const { date, description, categoryId, amount } of rows) {
+      const month = date.slice(0, 7);
+      const category = categoryOf(description, categoryId);
+      const byCategory = totals.get(month) ?? new Map<string, number>();
+      byCategory.set(
+        category,
+        (byCategory.get(category) ?? 0) + Number(amount),
+      );
+      totals.set(month, byCategory);
+    }
+
+    return [...totals]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .flatMap(([month, byCategory]) =>
+        [...byCategory]
+          .map(([category, amount]) => ({
+            month,
+            category,
+            amount: money(amount),
+          }))
+          .filter((row) => row.amount > 0)
+          .sort((left, right) => right.amount - left.amount),
+      );
+  }
+
   private async sumByType(
     userId: string,
     type: 'INCOME' | 'EXPENSE',
+    currency?: string,
   ): Promise<number> {
     const result = await this.prisma.client.orm.public.Transaction.where({
-      userId,
+      ...scope(userId, currency),
       type,
     }).aggregate((aggregate) => ({
       total: aggregate.sum('amount'),
@@ -95,6 +164,10 @@ export class StatisticsService {
 
     return money(result.total ?? 0);
   }
+}
+
+function scope(userId: string, currency?: string) {
+  return currency === undefined ? { userId } : { userId, currency };
 }
 
 function money(value: unknown): number {

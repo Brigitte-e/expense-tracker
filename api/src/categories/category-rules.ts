@@ -8,6 +8,8 @@ export const DEFAULT_CATEGORIES = [
   'SHOPPING',
   'ENTERTAINMENT',
   'HEALTH',
+  'BEAUTY',
+  'EDUCATION',
   'HOUSING',
   'SUBSCRIPTIONS',
   'SALARY',
@@ -42,6 +44,8 @@ export const SEED_CATEGORY_RULES: CategoryRuleMatch[] = [
   { pattern: 'METRO', category: 'TRANSPORT', priority: 0 },
   { pattern: 'SALARY', category: 'SALARY', priority: 0 },
   { pattern: 'NETFLIX', category: 'SUBSCRIPTIONS', priority: 0 },
+  { pattern: 'SEPHORA', category: 'BEAUTY', priority: 0 },
+  { pattern: 'DRUNI', category: 'BEAUTY', priority: 0 },
 ];
 
 export interface CreateCategoryRuleDto {

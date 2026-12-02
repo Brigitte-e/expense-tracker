@@ -3,6 +3,7 @@ import { getCategoriesControllerFindAllQueryKey } from '@/lib/api/generated/endp
 import { getImportsControllerFindAllQueryKey } from '@/lib/api/generated/endpoints/imports/imports';
 import {
   getStatisticsControllerByCategoryQueryKey,
+  getStatisticsControllerCurrenciesQueryKey,
   getStatisticsControllerMonthlyQueryKey,
   getStatisticsControllerSummaryQueryKey,
 } from '@/lib/api/generated/endpoints/statistics/statistics';
@@ -14,6 +15,8 @@ export function invalidateTransactionData(queryClient: QueryClient) {
     getCategoriesControllerFindAllQueryKey(),
     getImportsControllerFindAllQueryKey(),
     getTransactionsControllerFindAllQueryKey(),
+    // Without params, these keys also match every currency's queries.
+    getStatisticsControllerCurrenciesQueryKey(),
     getStatisticsControllerSummaryQueryKey(),
     getStatisticsControllerByCategoryQueryKey(),
     getStatisticsControllerMonthlyQueryKey(),

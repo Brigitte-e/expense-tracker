@@ -14,3 +14,17 @@ export interface MonthlyStatistic {
   income: number;
   expenses: number;
 }
+
+export interface MonthlyCategoryStatistic {
+  /** YYYY-MM */
+  month: string;
+  category: string;
+  /** Expenses in that category that month. */
+  amount: number;
+}
+
+export interface CurrencyStatistic {
+  currency: string;
+  /** How many transactions use it. */
+  count: number;
+}

@@ -31,6 +31,10 @@ describe('matchCategory', () => {
     expect(matchCategory('Netflix', SEED_CATEGORY_RULES)).toBe('SUBSCRIPTIONS');
   });
 
+  it('maps SEPHORA to BEAUTY', () => {
+    expect(matchCategory('SEPHORA MADRID', SEED_CATEGORY_RULES)).toBe('BEAUTY');
+  });
+
   it('returns OTHER when no rule matches', () => {
     expect(matchCategory('UNKNOWN MERCHANT', SEED_CATEGORY_RULES)).toBe(
       'OTHER',
