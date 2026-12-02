@@ -26,9 +26,11 @@ Four parser suites fail before any forecasting changes (`*.parser.spec.ts` and `
 
 ## 2. Architecture decisions
 
-1. **Per-currency forecasts** (user decision). Each currency is forecast independently and amounts in different currencies are never summed.
-   - EUR uses Eurostat HICP for the configured country (default ES).
-   - Currencies without an official series (UAH) use a manual annual assumption from `forecast_settings.manualInflation` and always carry a warning.
+1. **Forecasts only for currencies with official inflation data** (user decision, 2026-12-02).
+   - Each currency is forecast independently, and amounts in different currencies are never summed.
+   - A currency is supported only when it is the official currency of the user's inflation country and Eurostat publishes an HICP for that country. With the default ES, only EUR is supported.
+   - Other currencies (UAH, USD, …) are listed as unsupported by `GET /inflation/currencies`, and inflation or forecast requests for them return 422.
+   - `forecast_settings.manualInflation[currency]` is no longer a per-currency substitute for official data. It only stands in, with a warning, when no official figures are stored yet for a supported currency (for example, Eurostat unreachable on the first sync).
 2. **Pure core.** `api/src/forecasting/core/` has no Nest or Prisma imports. Nest services only load data and persist results.
 3. **Money.** Accounting sums use integer minor units at scale 4 (`core/money.ts`). Model outputs are floats and are rounded to cents only in responses. No decimal library.
 4. **Derived classification.** Transactions are never modified. `core/normalize/classify.ts` derives a `TransactionKind`. The `transaction_classification_overrides` table holds user corrections.
@@ -104,8 +106,9 @@ Assumptions to revisit:
   - Manual `POST /inflation/sync` with a 10-minute cooldown.
 - `InflationCategoryMappingService`: user mappings over the defaults. Ownership of the category is checked before writing.
 - `InflationNormalizationService`:
-  - The official series applies only when the currency is the inflation country's currency (EUR for ES).
-  - Other currencies use `forecast_settings.manualInflation[currency]`, or are explicitly unavailable.
+  - Only the inflation country's currency is supported (EUR for ES).
+  - Any other currency is rejected with 422.
+  - `currencies()` lists the user's currencies with a supported flag and a reason.
 
 **Default mappings.**
 
@@ -189,6 +192,7 @@ All migrations are additive. No existing table or column is changed.
 - `package.json`
 
 **Phase 2 endpoints:**
+- `GET /inflation/currencies`
 - `GET /inflation/status`
 - `POST /inflation/sync`
 - `GET /inflation/history`
@@ -214,7 +218,7 @@ All migrations are additive. No existing table or column is changed.
 - The hosted DB in `.env` is shared with deploys. Migrations are applied by CI on push or by the user, never automatically from a dev session.
 - Eurostat moved HICP to ECOICOP ver. 2 in 2026. The dataset ID, codes and index base must be verified live (Phase 2).
 - Keyword classification is heuristic. Corrections go through overrides, and real-data counts are checked at each phase.
-- UAH spending has no official inflation series in this design, so its real-terms analysis rests on a manual assumption.
+- UAH and other currencies without an official inflation series are not forecast. Supporting them later means adding a provider, for example for Ukrainian CPI.
 - Short histories (8–20 complete months today) limit seasonal models. Selection thresholds keep simple models in that case.
 
 ## 9. Acceptance criteria (by phase)

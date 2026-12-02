@@ -6,6 +6,7 @@ import { ForecastDataService } from '../forecasting/forecast-data.service';
 import { InflationCategoryMappingService, type MappingUpdate } from './category-mapping.service';
 import {
   CategoryMappingDto,
+  CurrencySupportDto,
   InflationHistoryDto,
   InflationStatusDto,
   PersonalInflationDto,
@@ -52,6 +53,13 @@ export class InflationController {
     private readonly mappings: InflationCategoryMappingService,
     private readonly data: ForecastDataService,
   ) {}
+
+  /** The user's currencies; only those with official inflation data can be forecast. */
+  @Get('currencies')
+  @ApiOkResponse({ type: [CurrencySupportDto] })
+  currencies(@CurrentUser() user: AuthUser): Promise<CurrencySupportDto[]> {
+    return this.normalization.currencies(user.id);
+  }
 
   @Get('status')
   @ApiQuery(COUNTRY_QUERY)

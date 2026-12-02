@@ -43,6 +43,16 @@ export class ForecastDataService {
     return resolveForecastSettings(stored);
   }
 
+  /** Currencies the user has transactions in, most used first. */
+  async currencies(userId: string): Promise<{ currency: string; count: number }[]> {
+    const rows = await this.prisma.client.orm.public.Transaction.where({ userId })
+      .groupBy('currency')
+      .aggregate((aggregate) => ({ count: aggregate.count() }));
+    return rows
+      .map(({ currency, count }) => ({ currency: currency.toUpperCase(), count: Number(count) }))
+      .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
+  }
+
   async load(userId: string, now = new Date()): Promise<UserFinancialData> {
     const { Transaction, TransactionClassificationOverride } =
       this.prisma.client.orm.public;

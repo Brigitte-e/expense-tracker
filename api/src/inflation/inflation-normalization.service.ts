@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import {
   aggregateMonthly,
   type MonthlyDataset,
@@ -37,6 +37,22 @@ const COUNTRY_CURRENCY: Record<string, string> = {
   NO: 'NOK', CH: 'CHF', TR: 'TRY', MK: 'MKD', RS: 'RSD', AL: 'ALL',
 };
 
+/** The currency an inflation country's official index prices, if any. */
+export function officialCurrencyFor(country: string): string | null {
+  return COUNTRY_CURRENCY[country.toUpperCase()] ?? null;
+}
+
+export interface CurrencySupport {
+  currency: string;
+  /** Transactions the user has in this currency. */
+  transactionCount: number;
+  /** True when an official inflation series covers this currency. */
+  supported: boolean;
+  /** Inflation country whose index applies, when supported. */
+  country: string | null;
+  reason: string | null;
+}
+
 export interface InflationContext {
   currency: string;
   settings: ResolvedForecastSettings;
@@ -44,8 +60,8 @@ export interface InflationContext {
   mappings: CategoryMapping[];
   seriesByCategory: Map<string, ResolvedPriceSeries>;
   general: ResolvedPriceSeries;
-  /** Official statistics used for this currency, or null when none apply. */
-  official: InflationStatus | null;
+  /** Official statistics used for this currency. */
+  official: InflationStatus;
   manualAnnualRate: number | null;
   warnings: Warning[];
 }
@@ -71,10 +87,52 @@ export class InflationNormalizationService {
     private readonly sync: InflationSyncService,
   ) {}
 
+  /**
+   * The user's currencies and whether they can be forecast. Only currencies
+   * priced by an official inflation series are supported: the inflation
+   * country's own currency (EUR for ES).
+   */
+  async currencies(userId: string): Promise<CurrencySupport[]> {
+    const [settings, counts] = await Promise.all([
+      this.data.loadSettings(userId),
+      this.data.currencies(userId),
+    ]);
+    const country = settings.inflationCountry;
+    const official = this.sync.supports(country) ? officialCurrencyFor(country) : null;
+    return counts.map(({ currency, count }) => {
+      const supported = currency === official;
+      return {
+        currency,
+        transactionCount: count,
+        supported,
+        country: supported ? country : null,
+        reason: supported
+          ? null
+          : official
+            ? `No official inflation series for ${currency}; forecasts use ${official} (inflation country ${country}).`
+            : `No official inflation series for inflation country ${country}.`,
+      };
+    });
+  }
+
+  /** Throws unless an official inflation series covers `currency`. */
+  assertSupported(country: string, currency: string): void {
+    const official = this.sync.supports(country) ? officialCurrencyFor(country) : null;
+    if (official !== currency) {
+      throw new UnprocessableEntityException(
+        official
+          ? `${currency} is not supported: only currencies with official inflation data can be forecast. Supported: ${official} (inflation country ${country}).`
+          : `No official inflation data for inflation country ${country}; change it in forecast settings.`,
+      );
+    }
+  }
+
   async context(userId: string, currency: string, now = new Date()): Promise<InflationContext> {
     const upper = currency.toUpperCase();
     const financial = await this.data.load(userId, now);
     const { settings } = financial;
+    const country = settings.inflationCountry;
+    this.assertSupported(country, upper);
     const dataset = aggregateMonthly(financial.normalized.transactions, {
       currency: upper,
       timezone: settings.timezone,
@@ -89,44 +147,31 @@ export class InflationNormalizationService {
     }
     const mappings = await this.mappings.list(userId, [...spendingCategories]);
     const warnings: Warning[] = [];
+    // Only used as the last fallback when no official figures are stored
+    // (e.g. Eurostat unreachable on the first sync).
     const manualAnnualRate = settings.manualInflation[upper] ?? null;
-    const country = settings.inflationCountry;
-    const officialApplies =
-      COUNTRY_CURRENCY[country] === upper && this.sync.supports(country);
 
-    let official: InflationStatus | null = null;
-    let store = new PriceIndexStore([]);
-    if (officialApplies) {
-      official = await this.sync.ensureFresh(country, now);
-      store = new PriceIndexStore(await this.repository.observations(this.sync.dataset, country));
-      for (const message of store.warnings) warnings.push({ code: 'INDEX_BASE_MIXED', message });
-      if (official.observationCount === 0) {
-        warnings.push({
-          code: 'NO_OFFICIAL_INFLATION',
-          message: `No official inflation data is stored for ${country}${official.lastError ? ` (last sync failed: ${official.lastError})` : ''}.`,
-        });
-      } else {
-        if (official.stale) {
-          warnings.push({
-            code: 'STALE_INFLATION_DATA',
-            message: `The newest official inflation figure is for ${official.latestPeriod}; newer months reuse it and are marked stale.`,
-          });
-        }
-        if (official.lastError) {
-          warnings.push({
-            code: 'INFLATION_SYNC_FAILED',
-            message: `The last inflation update failed; stored figures up to ${official.latestPeriod} are used.`,
-          });
-        }
-      }
-    } else {
+    const official: InflationStatus = await this.sync.ensureFresh(country, now);
+    const store = new PriceIndexStore(await this.repository.observations(this.sync.dataset, country));
+    for (const message of store.warnings) warnings.push({ code: 'INDEX_BASE_MIXED', message });
+    if (official.observationCount === 0) {
       warnings.push({
-        code: 'NO_OFFICIAL_SERIES_FOR_CURRENCY',
-        message:
-          manualAnnualRate === null
-            ? `No official inflation series applies to ${upper} spending (inflation country ${country}). Set a manual annual inflation assumption for ${upper} to enable inflation adjustment.`
-            : `${upper} spending uses your manual inflation assumption of ${(manualAnnualRate * 100).toFixed(2)}% a year, not an official index.`,
+        code: 'NO_OFFICIAL_INFLATION',
+        message: `No official inflation data is stored for ${country} yet${official.lastError ? ` (last sync failed: ${official.lastError})` : ''}.${manualAnnualRate === null ? '' : ` Your manual assumption of ${(manualAnnualRate * 100).toFixed(2)}% a year is used until it is.`}`,
       });
+    } else {
+      if (official.stale) {
+        warnings.push({
+          code: 'STALE_INFLATION_DATA',
+          message: `The newest official inflation figure is for ${official.latestPeriod}; newer months reuse it and are marked stale.`,
+        });
+      }
+      if (official.lastError) {
+        warnings.push({
+          code: 'INFLATION_SYNC_FAILED',
+          message: `The last inflation update failed; stored figures up to ${official.latestPeriod} are used.`,
+        });
+      }
     }
 
     const seriesByCategory = new Map<string, ResolvedPriceSeries>();

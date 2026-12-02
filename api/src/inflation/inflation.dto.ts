@@ -315,3 +315,20 @@ export class RealSpendingDto {
   @ApiProperty({ type: [WarningDto] })
   warnings: WarningDto[];
 }
+
+export class CurrencySupportDto {
+  @ApiProperty({ type: String, example: 'EUR' })
+  currency: string;
+
+  @ApiProperty({ type: Number })
+  transactionCount: number;
+
+  @ApiProperty({ type: Boolean, description: 'Only currencies with official inflation data can be forecast' })
+  supported: boolean;
+
+  @ApiProperty({ type: String, nullable: true, example: 'ES' })
+  country: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason: string | null;
+}

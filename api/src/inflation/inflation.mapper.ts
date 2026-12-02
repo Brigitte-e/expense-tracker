@@ -72,15 +72,14 @@ export function toCategoryMappingDtos(context: InflationContext): CategoryMappin
 
 function assumptions(context: InflationContext): string[] {
   const list = [
+    `Only currencies with official inflation data are supported; ${context.currency} is priced by the ${context.official.country} HICP.`,
     'Personal inflation is a fixed-basket (Laspeyres) index of official category price indices, weighted by your spending in the basket months.',
     'Weights stay fixed within the calculation; refunds reduce their category; transfers, investments, loans and taxes are excluded.',
     'It measures price changes for your spending mix, not changes in how much you buy.',
   ];
-  if (context.official) {
-    list.push(`Official indices: ${context.official.source} ${context.official.dataset}, ${context.official.country}, index base I25 (2025=100).`);
-  }
+  list.push(`Official indices: ${context.official.source} ${context.official.dataset}, ${context.official.country}, index base I25 (2025=100).`);
   if (context.manualAnnualRate !== null) {
-    list.push(`Categories without an official index use your manual assumption of ${(context.manualAnnualRate * 100).toFixed(2)}% a year.`);
+    list.push(`If no official figures are stored yet, your manual assumption of ${(context.manualAnnualRate * 100).toFixed(2)}% a year stands in, with a warning.`);
   }
   return list;
 }
