@@ -78,12 +78,86 @@ Assumptions to revisit:
 - Data quality by complete months: 0 NONE, 1–2 INSUFFICIENT, 3–5 LOW, 6–11 MEDIUM, 12+ HIGH.
 - Not available: aggregation by account. Transactions have no account link since migration `20261201T1806_drop_transaction_account`; the import is used as the coverage unit instead.
 
+## 4b. Inflation (Steps 4–7)
+
+**Eurostat, verified live on 2026-12-02.**
+- Dataset `prc_hicp_minr`: HICP, ECOICOP ver. 2, monthly.
+- Dimensions: `freq, unit, coicop18, geo, time`. The category dimension is `coicop18`, not `coicop`.
+- Units: `I25` (2025=100), `I15`, `RCH_M`, `RCH_A`, `RCH_MV12MAVR`. Rates are published in percent and stored as fractions.
+- History is available from 2010-01. Sync fetches from `INFLATION_HISTORY_START` (default 2015-01).
+- The latest month is sparse: the flash TOTAL estimate arrives before the divisions and carries status `e` (estimated).
+- The units in a response come back in the provider's order, not the request order. The JSON-stat parser handles this through `category.index`.
+
+**Live check.**
+- A full ES sync is 16 codes × 3 units from 2015: 2,273 observations in about 1.3 s.
+- Year-over-year rates computed from the index match the published RCH_A to rounding (TOTAL 4.13% vs 4.1%; CP04 7.59% vs 7.6%).
+
+**Components.**
+- `api/src/inflation/providers/`: `InflationProvider` interface, `EurostatInflationProvider`, and `fetchJsonWithRetry` (timeout, exponential backoff on network/429/5xx, no retry on other 4xx). Only `geo`, `unit`, `coicop18` and `sinceTimePeriod` are sent.
+- `InflationRepository`: `planObservationUpsert` inserts new (code, month) pairs and revises changed ones (`revision + 1`), leaves identical ones untouched, and never deletes. The upsert runs in a single DB transaction.
+- `InflationSyncService`:
+  - In-flight dedupe per country.
+  - Failures are recorded in `inflation_sync_state` and stored data is kept.
+  - Stale means the latest period is more than 2 months behind.
+  - `ensureFresh` waits for a sync only when nothing is stored, and otherwise refreshes stale data in the background at most every 12 h.
+  - Daily cron at 06:30 Europe/Madrid. Disable with `INFLATION_SYNC_ENABLED=false`.
+  - Manual `POST /inflation/sync` with a 10-minute cooldown.
+- `InflationCategoryMappingService`: user mappings over the defaults. Ownership of the category is checked before writing.
+- `InflationNormalizationService`:
+  - The official series applies only when the currency is the inflation country's currency (EUR for ES).
+  - Other currencies use `forecast_settings.manualInflation[currency]`, or are explicitly unavailable.
+
+**Default mappings.**
+
+| Category | ECOICOP code |
+|---|---|
+| GROCERIES | CP01 |
+| RESTAURANTS | CP11 |
+| TRANSPORT | CP07 |
+| ENTERTAINMENT | CP09 |
+| SUBSCRIPTIONS | CP09 |
+| HEALTH | CP06 |
+| BEAUTY | CP131 |
+| EDUCATION | CP10 |
+| HOUSING | CP04 |
+| UTILITIES | CP045 |
+| INSURANCE | CP121 |
+| SHOPPING, OTHER | TOTAL (general index) |
+| SALARY, TRANSFER | excluded |
+
+**Fallback.**
+- The chain is exact code → parent codes → TOTAL → manual assumption → UNAVAILABLE, with a warning at each step.
+- One series is chosen per category for a whole calculation, so ratios never mix indices.
+- The last valid observation is carried forward for at most 3 months and flagged `stale`.
+- Index bases are never mixed: the most common base is kept and the others are dropped with a warning.
+
+**Personal inflation.**
+- Laspeyres index over the last 12 complete months.
+- Weights are fixed and asserted to sum to 1. Excluded and negative-net categories get no weight; categories without a price index lower `coverage`.
+- Outputs:
+  - month-over-month and year-over-year personal inflation
+  - official year-over-year inflation
+  - additive per-category contributions (they sum exactly to personal YoY)
+- "Latest" is the newest month priced from actual observations rather than carried-forward values.
+
+**Real terms.**
+- real = nominal × P(c,b)/P(c,t). The reference month b is the latest month in which every used series has an observed price.
+- Categories without an index stay nominal and are flagged. A missing month gives `real = null`, never zero.
+- Change decomposition is exact: realΔ = (Rₐ − R_b)·d_b, inflationΔ = Rₐ·(dₐ − d_b), where d = nominal/real.
+- Real change is labelled a proxy for behaviour.
+
+**Real-data check (read-only, live prices).**
+- EUR personal inflation is 4.76% and 5.14% against an official 4.91% (October 2026), with 100% price coverage.
+- OTHER carries 50–83% of the basket weight. Better categorization would make personal inflation more specific.
+
+**Deferred to Phase 3:** observed price changes of confirmed recurring payments, because they need recurring detection.
+
 ## 5. Database migrations
 
 | Migration | Phase | Contents | Status |
 |---|---|---|---|
 | `20261202T1220_forecast_foundation` | 1 | `forecast_settings`, `transaction_classification_overrides` (cascade on transaction delete) | planned and checked; **not yet applied** to the hosted DB |
-| inflation tables | 2 | `inflation_observations`, `inflation_sync_state`, `inflation_category_mappings` | pending |
+| `20261202T1234_inflation` | 2 | `inflation_observations` (unique dataset+country+coicop+period), `inflation_sync_state` (unique source+country), `inflation_category_mappings` (unique user+category) | planned and checked; **not yet applied** |
 | recurring | 3 | `recurring_patterns` | pending |
 | forecast runs | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | pending |
 | goals | 5 | `financial_goals` | pending |
@@ -103,16 +177,36 @@ All migrations are additive. No existing table or column is changed.
 - `api/src/prisma/contract.prisma`, `contract.json`, `contract.d.ts`
 - `api/src/app.module.ts`
 
+**Phase 2, created:**
+- `api/src/forecasting/core/inflation/{jsonstat,rates,mapping,price-series,personal,real}.ts` and spec
+- `api/src/inflation/{inflation.module,inflation.controller,inflation.dto,inflation.mapper,inflation.pipes,inflation.repository,inflation-sync.service,inflation-normalization.service,category-mapping.service}.ts` and specs
+- `api/src/inflation/providers/{http,inflation-provider,eurostat.provider}.ts` and spec
+- `api/src/inflation/fixtures/eurostat-es-recorded.json` (recorded public response)
+
+**Phase 2, modified:**
+- `contract.prisma` and generated files
+- `app.module.ts` (`ScheduleModule`, `InflationModule`)
+- `package.json`
+
+**Phase 2 endpoints:**
+- `GET /inflation/status`
+- `POST /inflation/sync`
+- `GET /inflation/history`
+- `GET /inflation/categories`
+- `PATCH /inflation/categories/:category`
+- `DELETE /inflation/categories/:category`
+- `GET /inflation/personal`
+- `GET /inflation/real-spending`
+
 **Planned (later phases):**
-- `api/src/inflation/*`
-- `api/src/forecasting/core/{inflation,recurring,models,backtest,projection,scenario,montecarlo,goals,explain}/`
+- `api/src/forecasting/core/{recurring,models,backtest,projection,scenario,montecarlo,goals,explain}/`
 - `api/src/recurring/*`, `api/src/goals/*`, forecasting controller and DTOs
 - `web/src/app/(app)/forecasting/*`
 
 ## 7. Dependencies
 
 - Phase 1: none.
-- Planned: `@nestjs/schedule` (Phase 2).
+- Phase 2: `@nestjs/schedule@^12.0.4`. It is the official NestJS scheduler and the app had none; it runs the daily inflation check.
 - Eurostat is called with native `fetch`.
 
 ## 8. Technical risks
@@ -144,12 +238,15 @@ All migrations are additive. No existing table or column is changed.
 - [x] Real-data check (aggregate counts only). EUR: 17–20 complete months. UAH: 8. Sep–Nov 2026 detected as missing for stale imports. Keyword rules tuned (own-account moves, cancellations)
 
 ### Phase 2: Inflation foundation
-- [ ] Verify Eurostat dataset, dimensions, units and codes live
-- [ ] Provider interface, Eurostat provider, JSON-stat parser
-- [ ] Repository upserts, sync with retry and backoff, staleness detection, scheduled and manual sync
-- [ ] Category mapping with hierarchical fallback
-- [ ] Personal Laspeyres inflation, contributions, coverage
-- [ ] Historical real-terms normalization
+- [x] Verify Eurostat dataset, dimensions, units and codes live
+- [x] Provider interface, Eurostat provider, JSON-stat parser (dense and sparse values, status, any dimension order)
+- [x] Repository upserts, sync with retry and backoff, staleness detection, scheduled and manual sync, kept cache on failure
+- [x] Category mapping with hierarchical fallback, source tracked per category, user overrides
+- [x] Personal Laspeyres inflation, contributions, coverage, official comparison
+- [x] Historical real-terms normalization plus exact price/real decomposition
+- [x] Tests 7–10 and 20–23 pass (94 forecasting and inflation tests in total)
+- [ ] Observed recurring-payment price changes (moved to Phase 3)
+- [ ] Apply migrations to the database (user/CI)
 
 ### Phase 3: Deterministic forecasting MVP
 - [ ] Recurring detection plus user management (including salary promotion of steady employer income)

@@ -1,0 +1,215 @@
+import { Injectable } from '@nestjs/common';
+import {
+  aggregateMonthly,
+  type MonthlyDataset,
+  type Warning,
+} from '../forecasting/core/aggregate/monthly';
+import { addMonths, type MonthKey } from '../forecasting/core/calendar';
+import type { CategoryMapping } from '../forecasting/core/inflation/mapping';
+import {
+  computePersonalInflation,
+  type PersonalInflationResult,
+} from '../forecasting/core/inflation/personal';
+import {
+  PriceIndexStore,
+  resolveCategorySeries,
+  type ResolvedPriceSeries,
+} from '../forecasting/core/inflation/price-series';
+import {
+  chooseReferenceMonth,
+  decomposeChange,
+  toRealTerms,
+  type ChangeDecomposition,
+  type RealSeriesResult,
+} from '../forecasting/core/inflation/real';
+import { ForecastDataService } from '../forecasting/forecast-data.service';
+import type { ResolvedForecastSettings } from '../forecasting/forecast-settings';
+import { InflationCategoryMappingService } from './category-mapping.service';
+import { InflationRepository } from './inflation.repository';
+import { InflationSyncService, type InflationStatus } from './inflation-sync.service';
+
+/** Official currency of each supported HICP country. */
+const COUNTRY_CURRENCY: Record<string, string> = {
+  AT: 'EUR', BE: 'EUR', BG: 'EUR', CY: 'EUR', DE: 'EUR', EE: 'EUR', EL: 'EUR', GR: 'EUR',
+  ES: 'EUR', FI: 'EUR', FR: 'EUR', HR: 'EUR', IE: 'EUR', IT: 'EUR', LT: 'EUR', LU: 'EUR',
+  LV: 'EUR', MT: 'EUR', NL: 'EUR', PT: 'EUR', SI: 'EUR', SK: 'EUR', ME: 'EUR',
+  CZ: 'CZK', DK: 'DKK', HU: 'HUF', PL: 'PLN', RO: 'RON', SE: 'SEK', IS: 'ISK',
+  NO: 'NOK', CH: 'CHF', TR: 'TRY', MK: 'MKD', RS: 'RSD', AL: 'ALL',
+};
+
+export interface InflationContext {
+  currency: string;
+  settings: ResolvedForecastSettings;
+  dataset: MonthlyDataset;
+  mappings: CategoryMapping[];
+  seriesByCategory: Map<string, ResolvedPriceSeries>;
+  general: ResolvedPriceSeries;
+  /** Official statistics used for this currency, or null when none apply. */
+  official: InflationStatus | null;
+  manualAnnualRate: number | null;
+  warnings: Warning[];
+}
+
+export interface RealSpendingResult {
+  context: InflationContext;
+  real: RealSeriesResult | null;
+  decomposition: ChangeDecomposition[];
+  periods: { before: MonthKey[]; after: MonthKey[] } | null;
+}
+
+/**
+ * Connects a user's spending to official price indices: resolves each
+ * category's price series (with fallbacks), computes personal inflation and
+ * restates historical spending in constant prices.
+ */
+@Injectable()
+export class InflationNormalizationService {
+  constructor(
+    private readonly data: ForecastDataService,
+    private readonly mappings: InflationCategoryMappingService,
+    private readonly repository: InflationRepository,
+    private readonly sync: InflationSyncService,
+  ) {}
+
+  async context(userId: string, currency: string, now = new Date()): Promise<InflationContext> {
+    const upper = currency.toUpperCase();
+    const financial = await this.data.load(userId, now);
+    const { settings } = financial;
+    const dataset = aggregateMonthly(financial.normalized.transactions, {
+      currency: upper,
+      timezone: settings.timezone,
+      today: financial.today,
+    });
+
+    const spendingCategories = new Set<string>();
+    for (const month of dataset.months) {
+      for (const category of Object.keys(month.values?.expensesByCategory ?? {})) {
+        spendingCategories.add(category);
+      }
+    }
+    const mappings = await this.mappings.list(userId, [...spendingCategories]);
+    const warnings: Warning[] = [];
+    const manualAnnualRate = settings.manualInflation[upper] ?? null;
+    const country = settings.inflationCountry;
+    const officialApplies =
+      COUNTRY_CURRENCY[country] === upper && this.sync.supports(country);
+
+    let official: InflationStatus | null = null;
+    let store = new PriceIndexStore([]);
+    if (officialApplies) {
+      official = await this.sync.ensureFresh(country, now);
+      store = new PriceIndexStore(await this.repository.observations(this.sync.dataset, country));
+      for (const message of store.warnings) warnings.push({ code: 'INDEX_BASE_MIXED', message });
+      if (official.observationCount === 0) {
+        warnings.push({
+          code: 'NO_OFFICIAL_INFLATION',
+          message: `No official inflation data is stored for ${country}${official.lastError ? ` (last sync failed: ${official.lastError})` : ''}.`,
+        });
+      } else {
+        if (official.stale) {
+          warnings.push({
+            code: 'STALE_INFLATION_DATA',
+            message: `The newest official inflation figure is for ${official.latestPeriod}; newer months reuse it and are marked stale.`,
+          });
+        }
+        if (official.lastError) {
+          warnings.push({
+            code: 'INFLATION_SYNC_FAILED',
+            message: `The last inflation update failed; stored figures up to ${official.latestPeriod} are used.`,
+          });
+        }
+      }
+    } else {
+      warnings.push({
+        code: 'NO_OFFICIAL_SERIES_FOR_CURRENCY',
+        message:
+          manualAnnualRate === null
+            ? `No official inflation series applies to ${upper} spending (inflation country ${country}). Set a manual annual inflation assumption for ${upper} to enable inflation adjustment.`
+            : `${upper} spending uses your manual inflation assumption of ${(manualAnnualRate * 100).toFixed(2)}% a year, not an official index.`,
+      });
+    }
+
+    const seriesByCategory = new Map<string, ResolvedPriceSeries>();
+    for (const mapping of mappings) {
+      seriesByCategory.set(mapping.category, resolveCategorySeries(mapping, store, manualAnnualRate));
+    }
+    const general = resolveCategorySeries(
+      { category: 'ALL', coicop: null, excluded: false, source: 'DEFAULT' },
+      store,
+      manualAnnualRate,
+    );
+
+    return {
+      currency: upper,
+      settings,
+      dataset,
+      mappings,
+      seriesByCategory,
+      general,
+      official,
+      manualAnnualRate,
+      warnings,
+    };
+  }
+
+  async personal(
+    userId: string,
+    currency: string,
+    now = new Date(),
+  ): Promise<{ context: InflationContext; result: PersonalInflationResult }> {
+    const context = await this.context(userId, currency, now);
+    const months = context.dataset.months
+      .filter((month) => month.status === 'COMPLETE' && month.values)
+      .map((month) => ({ month: month.month, expensesByCategory: month.values!.expensesByCategory }));
+    const result = computePersonalInflation({
+      months,
+      seriesByCategory: context.seriesByCategory,
+      general: context.general.source === 'UNAVAILABLE' ? null : context.general,
+    });
+    return { context, result };
+  }
+
+  async realSpending(userId: string, currency: string, now = new Date()): Promise<RealSpendingResult> {
+    const context = await this.context(userId, currency, now);
+    const complete = context.dataset.months.filter((month) => month.status === 'COMPLETE' && month.values);
+    if (complete.length === 0) {
+      return { context, real: null, decomposition: [], periods: null };
+    }
+
+    const lastComplete = complete[complete.length - 1].month;
+    const priced = [...context.seriesByCategory.values()].filter(
+      (series) => series.source !== 'EXCLUDED' && series.source !== 'UNAVAILABLE',
+    );
+    const referenceMonth =
+      chooseReferenceMonth(priced, context.dataset.currentMonth) ?? lastComplete;
+
+    const cells = complete.flatMap((month) =>
+      Object.entries(month.values!.expensesByCategory).map(([category, nominalMinor]) => ({
+        month: month.month,
+        category,
+        nominalMinor,
+      })),
+    );
+    const real = toRealTerms(cells, context.seriesByCategory, referenceMonth);
+
+    const months = complete.map((month) => month.month);
+    let periods: { before: MonthKey[]; after: MonthKey[] } | null = null;
+    if (months.length >= 24) {
+      const after = months.filter((month) => month > addMonths(lastComplete, -12));
+      const before = months.filter(
+        (month) => month <= addMonths(lastComplete, -12) && month > addMonths(lastComplete, -24),
+      );
+      periods = { before, after };
+    } else if (months.length >= 6) {
+      const half = Math.floor(months.length / 2);
+      periods = { before: months.slice(0, half), after: months.slice(months.length - half) };
+    }
+
+    return {
+      context,
+      real,
+      decomposition: periods ? decomposeChange(real.cells, periods.before, periods.after) : [],
+      periods,
+    };
+  }
+}

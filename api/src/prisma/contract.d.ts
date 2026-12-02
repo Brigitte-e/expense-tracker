@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4570633bef4ebb0b5348e728acd12915078243a1757bb8470e57756eb31d7f8f'>;
+  StorageHashBase<'881a0b1c278b077c65e0b80d0ee2c76b8b11a937f663cfdcac9f973a7fcb3b27'>;
 export type ExecutionHash =
-  ExecutionHashBase<'b79c423297bb6f839c9b987713b11965dd1391214537b89e86b5d04539136975'>;
+  ExecutionHashBase<'5b190041be9ecf824649d688cd7b667192e16f759afebe8ff525444788e4f4d0'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -411,6 +411,46 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'transactions' | 'user';
   };
+  export type public_InflationCategoryMapping = {
+    categoryName: FieldOutputTypes['public']['InflationCategoryMapping']['categoryName'];
+    coicop: FieldOutputTypes['public']['InflationCategoryMapping']['coicop'];
+    createdAt: FieldOutputTypes['public']['InflationCategoryMapping']['createdAt'];
+    excluded: FieldOutputTypes['public']['InflationCategoryMapping']['excluded'];
+    id: FieldOutputTypes['public']['InflationCategoryMapping']['id'];
+    updatedAt: FieldOutputTypes['public']['InflationCategoryMapping']['updatedAt'];
+    userId: FieldOutputTypes['public']['InflationCategoryMapping']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
+  export type public_InflationObservation = {
+    annualRate: FieldOutputTypes['public']['InflationObservation']['annualRate'];
+    coicop: FieldOutputTypes['public']['InflationObservation']['coicop'];
+    country: FieldOutputTypes['public']['InflationObservation']['country'];
+    dataset: FieldOutputTypes['public']['InflationObservation']['dataset'];
+    id: FieldOutputTypes['public']['InflationObservation']['id'];
+    indexBase: FieldOutputTypes['public']['InflationObservation']['indexBase'];
+    indexValue: FieldOutputTypes['public']['InflationObservation']['indexValue'];
+    monthlyRate: FieldOutputTypes['public']['InflationObservation']['monthlyRate'];
+    period: FieldOutputTypes['public']['InflationObservation']['period'];
+    publishedAt: FieldOutputTypes['public']['InflationObservation']['publishedAt'];
+    retrievedAt: FieldOutputTypes['public']['InflationObservation']['retrievedAt'];
+    revision: FieldOutputTypes['public']['InflationObservation']['revision'];
+    source: FieldOutputTypes['public']['InflationObservation']['source'];
+    status: FieldOutputTypes['public']['InflationObservation']['status'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_InflationSyncState = {
+    country: FieldOutputTypes['public']['InflationSyncState']['country'];
+    id: FieldOutputTypes['public']['InflationSyncState']['id'];
+    lastAttemptAt: FieldOutputTypes['public']['InflationSyncState']['lastAttemptAt'];
+    lastError: FieldOutputTypes['public']['InflationSyncState']['lastError'];
+    lastSuccessAt: FieldOutputTypes['public']['InflationSyncState']['lastSuccessAt'];
+    latestPeriod: FieldOutputTypes['public']['InflationSyncState']['latestPeriod'];
+    observationCount: FieldOutputTypes['public']['InflationSyncState']['observationCount'];
+    publishedAt: FieldOutputTypes['public']['InflationSyncState']['publishedAt'];
+    source: FieldOutputTypes['public']['InflationSyncState']['source'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Transaction = {
     amount: FieldOutputTypes['public']['Transaction']['amount'];
     categoryId: FieldOutputTypes['public']['Transaction']['categoryId'];
@@ -451,6 +491,7 @@ export namespace Models {
     classificationOverrides: public_TransactionClassificationOverride[];
     forecastSettings: public_ForecastSettings | null;
     imports: public_Import[];
+    inflationMappings: public_InflationCategoryMapping[];
     transactions: public_Transaction[];
     readonly [RelationKeys]?:
       | 'accounts'
@@ -459,6 +500,7 @@ export namespace Models {
       | 'classificationOverrides'
       | 'forecastSettings'
       | 'imports'
+      | 'inflationMappings'
       | 'transactions';
   };
 }
@@ -470,6 +512,9 @@ export declare const models: {
     CategoryRule: Models.public_CategoryRule;
     ForecastSettings: Models.public_ForecastSettings;
     Import: Models.public_Import;
+    InflationCategoryMapping: Models.public_InflationCategoryMapping;
+    InflationObservation: Models.public_InflationObservation;
+    InflationSyncState: Models.public_InflationSyncState;
     Transaction: Models.public_Transaction;
     TransactionClassificationOverride: Models.public_TransactionClassificationOverride;
     User: Models.public_User;
@@ -856,6 +901,253 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly inflation_category_mappings: {
+              columns: {
+                readonly categoryName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly coicop: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly excluded: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'categoryName'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'inflation_category_mappings_userId_idx_a489d58a';
+                  readonly prefix: 'inflation_category_mappings_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'inflation_category_mappings';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly inflation_observations: {
+              columns: {
+                readonly annualRate: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly coicop: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly country: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly dataset: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly indexBase: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly indexValue: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly monthlyRate: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly period: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly publishedAt: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly retrievedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly revision: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly source: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['dataset', 'country', 'coicop', 'period'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'inflation_observations_country_coicop_idx_7f6e88a3';
+                  readonly prefix: 'inflation_observations_country_coicop_idx';
+                  readonly columns: readonly ['country', 'coicop'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly inflation_sync_state: {
+              columns: {
+                readonly country: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lastAttemptAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lastError: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly lastSuccessAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly latestPeriod: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly observationCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly publishedAt: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly source: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['source', 'country'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly transaction_classification_overrides: {
               columns: {
                 readonly createdAt: {
@@ -1146,6 +1438,18 @@ type ContractBase = Omit<
       readonly model: 'ForecastSettings';
     };
     readonly imports: { readonly namespace: 'public' & NamespaceId; readonly model: 'Import' };
+    readonly inflation_category_mappings: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'InflationCategoryMapping';
+    };
+    readonly inflation_observations: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'InflationObservation';
+    };
+    readonly inflation_sync_state: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'InflationSyncState';
+    };
     readonly transaction_classification_overrides: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'TransactionClassificationOverride';
@@ -1480,6 +1784,214 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly InflationCategoryMapping: {
+            readonly fields: {
+              readonly categoryName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly coicop: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly excluded: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'inflation_category_mappings';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly categoryName: { readonly column: 'categoryName' };
+                readonly coicop: { readonly column: 'coicop' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly excluded: { readonly column: 'excluded' };
+                readonly id: { readonly column: 'id' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly InflationObservation: {
+            readonly fields: {
+              readonly annualRate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly coicop: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly country: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dataset: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly indexBase: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly indexValue: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly monthlyRate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly period: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly publishedAt: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly retrievedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly source: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'inflation_observations';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly annualRate: { readonly column: 'annualRate' };
+                readonly coicop: { readonly column: 'coicop' };
+                readonly country: { readonly column: 'country' };
+                readonly dataset: { readonly column: 'dataset' };
+                readonly id: { readonly column: 'id' };
+                readonly indexBase: { readonly column: 'indexBase' };
+                readonly indexValue: { readonly column: 'indexValue' };
+                readonly monthlyRate: { readonly column: 'monthlyRate' };
+                readonly period: { readonly column: 'period' };
+                readonly publishedAt: { readonly column: 'publishedAt' };
+                readonly retrievedAt: { readonly column: 'retrievedAt' };
+                readonly revision: { readonly column: 'revision' };
+                readonly source: { readonly column: 'source' };
+                readonly status: { readonly column: 'status' };
+              };
+            };
+          };
+          readonly InflationSyncState: {
+            readonly fields: {
+              readonly country: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lastAttemptAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly lastError: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastSuccessAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly latestPeriod: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly observationCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly publishedAt: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly source: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'inflation_sync_state';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly country: { readonly column: 'country' };
+                readonly id: { readonly column: 'id' };
+                readonly lastAttemptAt: { readonly column: 'lastAttemptAt' };
+                readonly lastError: { readonly column: 'lastError' };
+                readonly lastSuccessAt: { readonly column: 'lastSuccessAt' };
+                readonly latestPeriod: { readonly column: 'latestPeriod' };
+                readonly observationCount: { readonly column: 'observationCount' };
+                readonly publishedAt: { readonly column: 'publishedAt' };
+                readonly source: { readonly column: 'source' };
+              };
+            };
+          };
           readonly Transaction: {
             readonly fields: {
               readonly amount: {
@@ -1757,6 +2269,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly inflationMappings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'InflationCategoryMapping';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly transactions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1899,6 +2422,30 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'imports';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'inflation_category_mappings';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'inflation_observations';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'inflation_sync_state';
             readonly field: 'id';
             readonly namespace: 'public';
           };

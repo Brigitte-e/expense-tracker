@@ -24,9 +24,9 @@
     "semantic_hash": "a225b9148956b57deef7f3f4962d347c"
   },
   "package.json": {
-    "mtime": 1796210579.854235,
-    "seen": 1796214485.404355,
-    "ast_hash": "ad602fab16d9d6cde28d692e6f3063ed",
+    "mtime": 1796214860.2959585,
+    "seen": 1796215530.587792,
+    "ast_hash": "8350f3c7a9772ec8daecb6524bcd4758",
     "semantic_hash": ""
   },
   "prisma.config.ts": {
@@ -72,9 +72,9 @@
     "semantic_hash": "aa37ef6512652405ec23b07e91f1c539"
   },
   "src/app.module.ts": {
-    "mtime": 1796214327.7786174,
-    "seen": 1796214485.404364,
-    "ast_hash": "f592abeb427ca2f0d6116d43477e69be",
+    "mtime": 1796215301.4454517,
+    "seen": 1796215530.5878022,
+    "ast_hash": "e35a7b8e70d1aeaadf4983f2f1dab3a1",
     "semantic_hash": ""
   },
   "src/app.service.ts": {
@@ -342,15 +342,15 @@
     "semantic_hash": ""
   },
   "src/prisma/contract.d.ts": {
-    "mtime": 1796214006.6945431,
-    "seen": 1796214485.4044218,
-    "ast_hash": "1d6826635b1a3a431d94c470b1ee5fee",
+    "mtime": 1796214862.99591,
+    "seen": 1796215530.587884,
+    "ast_hash": "f4da452d51e0cf89c8d080f8c40c0e1b",
     "semantic_hash": ""
   },
   "src/prisma/contract.json": {
-    "mtime": 1796214006.6936276,
-    "seen": 1796214485.4044218,
-    "ast_hash": "265dca5cdd0d95249ab8925c34aafae7",
+    "mtime": 1796214862.994826,
+    "seen": 1796215530.5878851,
+    "ast_hash": "eaac35d2f6b0be7af8d7ab8f87132283",
     "semantic_hash": ""
   },
   "src/prisma/db.ts": {
@@ -1001,10 +1001,178 @@
     "ast_hash": "2016d48e08aff7a729334ae7955b7741",
     "semantic_hash": ""
   },
+  "migrations/app/20261202T1234_inflation/migration.json": {
+    "mtime": 1796214866.709767,
+    "seen": 1796215530.587772,
+    "ast_hash": "ad83746b3f7a4308d8d3ebe93a93fd9a",
+    "semantic_hash": ""
+  },
+  "migrations/app/20261202T1234_inflation/migration.ts": {
+    "mtime": 1796214866.741103,
+    "seen": 1796215530.5877728,
+    "ast_hash": "48afce167e308aa75435a23ae202c876",
+    "semantic_hash": ""
+  },
+  "migrations/app/20261202T1234_inflation/ops.json": {
+    "mtime": 1796214866.7100847,
+    "seen": 1796215530.587774,
+    "ast_hash": "189e2402cfab525922ad330a2a945317",
+    "semantic_hash": ""
+  },
+  "migrations/snapshots/881a0b1c278b077c65e0b80d0ee2c76b8b11a937f663cfdcac9f973a7fcb3b27/contract.d.ts": {
+    "mtime": 1796214866.7459915,
+    "seen": 1796215530.587782,
+    "ast_hash": "388646c908b90ca30ae0754b3e87a89b",
+    "semantic_hash": ""
+  },
+  "migrations/snapshots/881a0b1c278b077c65e0b80d0ee2c76b8b11a937f663cfdcac9f973a7fcb3b27/contract.json": {
+    "mtime": 1796214866.7453134,
+    "seen": 1796215530.587784,
+    "ast_hash": "e40714ef527cf5094e479155bbf4b58f",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/inflation.spec.ts": {
+    "mtime": 1796215477.3819757,
+    "seen": 1796215530.587832,
+    "ast_hash": "ab1ca1c830bcdd042c9c68d140720d1b",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/jsonstat.ts": {
+    "mtime": 1796215314.441375,
+    "seen": 1796215530.5878332,
+    "ast_hash": "2c0d0db2faf0d3643880a6fc1d8ad7a8",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/mapping.ts": {
+    "mtime": 1796214904.6275952,
+    "seen": 1796215530.5878341,
+    "ast_hash": "36807c19ca7a26a95563c9bbfed58e01",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/personal.ts": {
+    "mtime": 1796215477.3805292,
+    "seen": 1796215530.5878348,
+    "ast_hash": "d0d8a03d29738ad26ec1f4867207da0a",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/price-series.ts": {
+    "mtime": 1796214956.8864076,
+    "seen": 1796215530.5878358,
+    "ast_hash": "c665c0f40da16b08c627163fd14ce4c1",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/rates.ts": {
+    "mtime": 1796214904.5692391,
+    "seen": 1796215530.5878358,
+    "ast_hash": "90070ca2433a2959ebb45299437cf59a",
+    "semantic_hash": ""
+  },
+  "src/forecasting/core/inflation/real.ts": {
+    "mtime": 1796215477.3812356,
+    "seen": 1796215530.587837,
+    "ast_hash": "18a5a7a1c1f7307338811e12e706e689",
+    "semantic_hash": ""
+  },
+  "src/inflation/category-mapping.service.spec.ts": {
+    "mtime": 1796215377.601945,
+    "seen": 1796215530.587872,
+    "ast_hash": "c038ab400bb3c2cae11abf1dd59f404b",
+    "semantic_hash": ""
+  },
+  "src/inflation/category-mapping.service.ts": {
+    "mtime": 1796215212.7220366,
+    "seen": 1796215530.587872,
+    "ast_hash": "3e071972e081604ab91c914784734ecb",
+    "semantic_hash": ""
+  },
+  "src/inflation/fixtures/eurostat-es-recorded.json": {
+    "mtime": 1796215011.9114711,
+    "seen": 1796215530.587873,
+    "ast_hash": "29b39ff95326e946b819fd5be799f43d",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation-normalization.service.ts": {
+    "mtime": 1796215216.5985706,
+    "seen": 1796215530.587874,
+    "ast_hash": "47e107e7ba24ec44340e32adc77867c2",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation-sync.service.spec.ts": {
+    "mtime": 1796215377.4088907,
+    "seen": 1796215530.5878751,
+    "ast_hash": "59012574c23dd0b04f47a28eacf7ac0d",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation-sync.service.ts": {
+    "mtime": 1796215170.9346533,
+    "seen": 1796215530.587876,
+    "ast_hash": "431d4ad6b4338cbb0c72d05b77c8fc7b",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.controller.ts": {
+    "mtime": 1796215275.6989677,
+    "seen": 1796215530.587876,
+    "ast_hash": "38aeaa3869cb2c416e45c3a36ab76fe0",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.dto.ts": {
+    "mtime": 1796215275.5966706,
+    "seen": 1796215530.587877,
+    "ast_hash": "8aa64ca05f6f488366bac4472a5a427e",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.mapper.ts": {
+    "mtime": 1796215301.3848784,
+    "seen": 1796215530.587878,
+    "ast_hash": "bff25a697aa3fc78331d177be1182281",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.module.ts": {
+    "mtime": 1796215301.390625,
+    "seen": 1796215530.587878,
+    "ast_hash": "88bbf317e75c32042b2609d03a78e1fa",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.pipes.ts": {
+    "mtime": 1796215275.6781306,
+    "seen": 1796215530.587879,
+    "ast_hash": "e7ddaf1979618dc4bb51e0292361d712",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation.repository.ts": {
+    "mtime": 1796215330.2629309,
+    "seen": 1796215530.58788,
+    "ast_hash": "36d12c7940393e5800910631876e6421",
+    "semantic_hash": ""
+  },
+  "src/inflation/providers/eurostat.provider.spec.ts": {
+    "mtime": 1796215377.0276363,
+    "seen": 1796215530.5878808,
+    "ast_hash": "97fb3be42f177812db52e5b316077ef7",
+    "semantic_hash": ""
+  },
+  "src/inflation/providers/eurostat.provider.ts": {
+    "mtime": 1796215398.0473192,
+    "seen": 1796215530.5878808,
+    "ast_hash": "5a4e75b6147eb047bfd0793bd34fc979",
+    "semantic_hash": ""
+  },
+  "src/inflation/providers/http.ts": {
+    "mtime": 1796215125.2382584,
+    "seen": 1796215530.587882,
+    "ast_hash": "c761f98613c745cfd97236d49688d733",
+    "semantic_hash": ""
+  },
+  "src/inflation/providers/inflation-provider.ts": {
+    "mtime": 1796215125.2692828,
+    "seen": 1796215530.587883,
+    "ast_hash": "e3b1ff59afaf3736c85cbfce51e1fdef",
+    "semantic_hash": ""
+  },
   "pnpm-lock.yaml": {
-    "mtime": 1796210579.8553631,
-    "seen": 1796214485.404459,
-    "ast_hash": "8ba3b4faf1aae82f23f497308681156e",
+    "mtime": 1796214860.2429466,
+    "seen": 1796215530.587925,
+    "ast_hash": "3a65157383e9f90dae3d2199671431a7",
     "semantic_hash": ""
   }
 }

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AccountsModule } from './accounts/accounts.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -6,12 +7,14 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ForecastingModule } from './forecasting/forecasting.module';
 import { ImportsModule } from './imports/imports.module';
+import { InflationModule } from './inflation/inflation.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StatisticsModule } from './statistics/statistics.module';
 import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
     AccountsModule,
@@ -20,6 +23,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     CategoriesModule,
     StatisticsModule,
     ForecastingModule,
+    InflationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

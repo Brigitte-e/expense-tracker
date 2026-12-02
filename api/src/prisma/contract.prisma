@@ -35,6 +35,7 @@ model User {
 
   forecastSettings        ForecastSettings?
   classificationOverrides TransactionClassificationOverride[]
+  inflationMappings       InflationCategoryMapping[]
 
   @@map("users")
 }
@@ -163,4 +164,67 @@ model TransactionClassificationOverride {
   @@unique([userId, transactionId])
   @@index([transactionId])
   @@map("transaction_classification_overrides")
+}
+
+// Official price statistics. Public data, shared by all users.
+// Rates are fractions (0.03 = 3%); indices keep the published base.
+model InflationObservation {
+  id          Uuid              @id @onCreate(uuid())
+  source      String
+  dataset     String
+  country     String
+  coicop      String
+  // 'YYYY-MM'
+  period      String
+  indexValue  Float8?
+  // Published index unit, e.g. 'I25' (2025=100).
+  indexBase   String
+  annualRate  Float8?
+  monthlyRate Float8?
+  // Provider flag, e.g. 'e' (estimated) or 'p' (provisional).
+  status      String?
+  // Incremented whenever the provider revises a stored value.
+  revision    Int               @default(1)
+  retrievedAt TimestamptzString
+  // Last time the provider published a change to the dataset.
+  publishedAt String?
+
+  @@unique([dataset, country, coicop, period])
+  @@index([country, coicop])
+  @@map("inflation_observations")
+}
+
+model InflationSyncState {
+  id               Uuid               @id @onCreate(uuid())
+  source           String
+  country          String
+  lastAttemptAt    TimestamptzString
+  lastSuccessAt    TimestamptzString?
+  lastError        String?
+  latestPeriod     String?
+  publishedAt      String?
+  observationCount Int                @default(0)
+
+  @@unique([source, country])
+  @@map("inflation_sync_state")
+}
+
+// A user's choice of official price index for one of their categories.
+// Without a row the default mapping applies.
+model InflationCategoryMapping {
+  id           Uuid              @id @onCreate(uuid())
+  categoryName String
+  // ECOICOP code such as 'CP01' or 'CP0451'; null with excluded = false
+  // means "use the general index".
+  coicop       String?
+  // True for categories that are not consumption (no inflation applied).
+  excluded     Boolean           @default(false)
+  createdAt    TimestamptzString @default(now())
+  updatedAt    TimestamptzString @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, categoryName])
+  @@map("inflation_category_mappings")
 }
