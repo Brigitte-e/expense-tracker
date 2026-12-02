@@ -366,7 +366,7 @@ Settings gain an optional per-currency `minimum` balance, stored inside `startin
 | `20261202T1234_inflation` | 1–2 | `forecast_settings`, `transaction_classification_overrides`, `inflation_observations`, `inflation_sync_state`, `inflation_category_mappings` | applied |
 | `20261202T1253_recurring_patterns` | 3 | `recurring_patterns` (unique user+key) | applied |
 | `20261202T1322_forecast_runs` | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | applied |
-| `20261202T1601_goals_simulations` | 5 | `forecast_simulations`, `financial_goals`, `financial_goal_predictions` (FKs cascade from runs and goals) | planned `--from 20261202T1322_forecast_runs` and checked; **not yet applied** |
+| `20261202T1601_goals_simulations` | 5 | `forecast_simulations`, `financial_goals`, `financial_goal_predictions` (FKs cascade from runs and goals) | applied |
 
 The Phase 1 migration `20261202T1220_forecast_foundation` was removed (commit a28885a). It was never applied, and the inflation migration had already been planned from the database ref with the same parent and the same tables. Later migrations are planned with `--from <latest migration>`.
 
@@ -497,8 +497,12 @@ All migrations are additive. No existing table or column is changed.
 - [x] Web: risk section, prediction bands, goals tab, minimum balance setting
 - [x] Tests 25–28 and 35, plus no-double-counting, funding invariants and isolation (488 API tests pass; only the 4 pre-existing parser suites fail)
 - [x] Inflation observation cache (prepare 4.8 s → database round trips only)
-- [ ] Apply `20261202T1601_goals_simulations` and verify on real data
+- [x] Apply `20261202T1601_goals_simulations` and verify on real data (simulation stored once and reused; temporary goal predicted, reused, isolated and deleted with its predictions)
 - [ ] Signed-in browser check of the risk section and goals tab
 
 ### Phase 6: Documentation and advanced models
-- [ ] FORECASTING_MATH.md, FORECASTING_USAGE.md, final report
+- [x] FORECASTING_MATH.md, FORECASTING_USAGE.md, FORECASTING_REPORT.md
+- [x] Advanced models evaluated for eligibility: training windows are 17–20 months, so seasonal ETS/SARIMA (≥ 24 months plus validation) cannot be validated and were not added. Selected models beat naive by 24–36% in one-month MAE on real data.
+- [x] Regression run: API unit tests (488 pass; 4 pre-existing parser failures) and the existing e2e smoke test (1/1)
+- [ ] End-to-end HTTP tests for the new endpoints
+- [ ] Signed-in browser check of `/forecasting`
