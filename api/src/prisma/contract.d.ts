@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'382f7a4ba879525cfa7c301923cb9f6323a2de3d000de32fec61bc6a69037f64'>;
+  StorageHashBase<'4570633bef4ebb0b5348e728acd12915078243a1757bb8470e57756eb31d7f8f'>;
 export type ExecutionHash =
-  ExecutionHashBase<'a249c8928439baf9ecddd5a294ece24fb92cfef56d22df361e4003071e44eccc'>;
+  ExecutionHashBase<'b79c423297bb6f839c9b987713b11965dd1391214537b89e86b5d04539136975'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -386,6 +386,20 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'category' | 'user';
   };
+  export type public_ForecastSettings = {
+    createdAt: FieldOutputTypes['public']['ForecastSettings']['createdAt'];
+    defaultHorizon: FieldOutputTypes['public']['ForecastSettings']['defaultHorizon'];
+    id: FieldOutputTypes['public']['ForecastSettings']['id'];
+    inflationCountry: FieldOutputTypes['public']['ForecastSettings']['inflationCountry'];
+    manualInflation: FieldOutputTypes['public']['ForecastSettings']['manualInflation'];
+    simulations: FieldOutputTypes['public']['ForecastSettings']['simulations'];
+    startingBalances: FieldOutputTypes['public']['ForecastSettings']['startingBalances'];
+    timezone: FieldOutputTypes['public']['ForecastSettings']['timezone'];
+    updatedAt: FieldOutputTypes['public']['ForecastSettings']['updatedAt'];
+    userId: FieldOutputTypes['public']['ForecastSettings']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Import = {
     bank: FieldOutputTypes['public']['Import']['bank'];
     createdAt: FieldOutputTypes['public']['Import']['createdAt'];
@@ -411,9 +425,20 @@ export namespace Models {
     type: FieldOutputTypes['public']['Transaction']['type'];
     userId: FieldOutputTypes['public']['Transaction']['userId'];
     category: public_Category | null;
+    classificationOverrides: public_TransactionClassificationOverride[];
     import: public_Import | null;
     user: public_User;
-    readonly [RelationKeys]?: 'category' | 'import' | 'user';
+    readonly [RelationKeys]?: 'category' | 'classificationOverrides' | 'import' | 'user';
+  };
+  export type public_TransactionClassificationOverride = {
+    createdAt: FieldOutputTypes['public']['TransactionClassificationOverride']['createdAt'];
+    id: FieldOutputTypes['public']['TransactionClassificationOverride']['id'];
+    kind: FieldOutputTypes['public']['TransactionClassificationOverride']['kind'];
+    transactionId: FieldOutputTypes['public']['TransactionClassificationOverride']['transactionId'];
+    userId: FieldOutputTypes['public']['TransactionClassificationOverride']['userId'];
+    transaction: public_Transaction;
+    user: public_User;
+    readonly [RelationKeys]?: 'transaction' | 'user';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -423,10 +448,18 @@ export namespace Models {
     accounts: public_Account[];
     categories: public_Category[];
     categoryRules: public_CategoryRule[];
+    classificationOverrides: public_TransactionClassificationOverride[];
+    forecastSettings: public_ForecastSettings | null;
     imports: public_Import[];
     transactions: public_Transaction[];
     readonly [RelationKeys]?:
-      'accounts' | 'categories' | 'categoryRules' | 'imports' | 'transactions';
+      | 'accounts'
+      | 'categories'
+      | 'categoryRules'
+      | 'classificationOverrides'
+      | 'forecastSettings'
+      | 'imports'
+      | 'transactions';
   };
 }
 
@@ -435,8 +468,10 @@ export declare const models: {
     Account: Models.public_Account;
     Category: Models.public_Category;
     CategoryRule: Models.public_CategoryRule;
+    ForecastSettings: Models.public_ForecastSettings;
     Import: Models.public_Import;
     Transaction: Models.public_Transaction;
+    TransactionClassificationOverride: Models.public_TransactionClassificationOverride;
     User: Models.public_User;
   };
 };
@@ -657,6 +692,105 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly forecast_settings: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly defaultHorizon: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 12>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly inflationCountry: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ES'>;
+                  };
+                  readonly many: false;
+                };
+                readonly manualInflation: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly simulations: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 10000>;
+                  };
+                  readonly many: false;
+                };
+                readonly startingBalances: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly timezone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Europe/Madrid'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'forecast_settings';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly imports: {
               columns: {
                 readonly bank: {
@@ -717,6 +851,83 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly transaction_classification_overrides: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly transactionId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'transactionId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'transaction_classification_overrides_transactionId_idx_d3180832';
+                  readonly prefix: 'transaction_classification_overrides_transactionId_idx';
+                  readonly columns: readonly ['transactionId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'transaction_classification_overrides_userId_idx_a489d58a';
+                  readonly prefix: 'transaction_classification_overrides_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'transaction_classification_overrides';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'transaction_classification_overrides';
+                    readonly columns: readonly ['transactionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'transactions';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -930,7 +1141,15 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CategoryRule';
     };
+    readonly forecast_settings: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ForecastSettings';
+    };
     readonly imports: { readonly namespace: 'public' & NamespaceId; readonly model: 'Import' };
+    readonly transaction_classification_overrides: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'TransactionClassificationOverride';
+    };
     readonly transactions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Transaction';
@@ -1119,6 +1338,83 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly ForecastSettings: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly defaultHorizon: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly inflationCountry: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly manualInflation: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly simulations: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly startingBalances: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly timezone: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'forecast_settings';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly defaultHorizon: { readonly column: 'defaultHorizon' };
+                readonly id: { readonly column: 'id' };
+                readonly inflationCountry: { readonly column: 'inflationCountry' };
+                readonly manualInflation: { readonly column: 'manualInflation' };
+                readonly simulations: { readonly column: 'simulations' };
+                readonly startingBalances: { readonly column: 'startingBalances' };
+                readonly timezone: { readonly column: 'timezone' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly Import: {
             readonly fields: {
               readonly bank: {
@@ -1258,6 +1554,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly classificationOverrides: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TransactionClassificationOverride';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['transactionId'];
+                };
+              };
               readonly import: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1295,6 +1602,67 @@ type ContractBase = Omit<
                 readonly merchant: { readonly column: 'merchant' };
                 readonly transactionHash: { readonly column: 'transactionHash' };
                 readonly type: { readonly column: 'type' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly TransactionClassificationOverride: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly transactionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly transaction: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Transaction';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['transactionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'transaction_classification_overrides';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly transactionId: { readonly column: 'transactionId' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
@@ -1350,6 +1718,29 @@ type ContractBase = Omit<
                   readonly model: 'CategoryRule';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly classificationOverrides: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TransactionClassificationOverride';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly forecastSettings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ForecastSettings';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['userId'];
@@ -1499,7 +1890,23 @@ type ContractBase = Omit<
         {
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
+            readonly entry: 'forecast_settings';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
             readonly entry: 'imports';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'transaction_classification_overrides';
             readonly field: 'id';
             readonly namespace: 'public';
           };

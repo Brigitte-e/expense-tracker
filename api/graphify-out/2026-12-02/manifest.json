@@ -378,21 +378,21 @@
     "semantic_hash": ""
   },
   "src/statistics/interfaces/statistics.interface.ts": {
-    "mtime": 1796204602.2290814,
-    "seen": 1796206077.931703,
-    "ast_hash": "eeec430362f02c59658dce35a7e85a8d",
+    "mtime": 1796207814.6659303,
+    "seen": 1796207959.772575,
+    "ast_hash": "43893fe3875963003f6def55160b9c9a",
     "semantic_hash": ""
   },
   "src/statistics/statistics.controller.spec.ts": {
-    "mtime": 1796204602.2294223,
-    "seen": 1796206077.9317062,
-    "ast_hash": "04f2c423f5b0746a0d17024bd618cea6",
+    "mtime": 1796207814.6676657,
+    "seen": 1796207959.772577,
+    "ast_hash": "ac4f49209085b6ea0dc7bcff2a362593",
     "semantic_hash": ""
   },
   "src/statistics/statistics.controller.ts": {
-    "mtime": 1796204602.229693,
-    "seen": 1796206077.931707,
-    "ast_hash": "f12f57a6abecd8c91b86ad1aec34b70c",
+    "mtime": 1796207814.6673427,
+    "seen": 1796207959.772578,
+    "ast_hash": "3e45aabff93f8870180faf05658fcc6f",
     "semantic_hash": ""
   },
   "src/statistics/statistics.module.ts": {
@@ -402,15 +402,15 @@
     "semantic_hash": ""
   },
   "src/statistics/statistics.service.spec.ts": {
-    "mtime": 1796204602.2301636,
-    "seen": 1796206077.9317088,
-    "ast_hash": "4d7af32b2d152aa700675f0001b54362",
+    "mtime": 1796207815.9488165,
+    "seen": 1796207959.772581,
+    "ast_hash": "2fcd7c7ebc49e09c72f8b5d7729db17e",
     "semantic_hash": ""
   },
   "src/statistics/statistics.service.ts": {
-    "mtime": 1796204602.2304618,
-    "seen": 1796206077.93171,
-    "ast_hash": "c7288cef5d9a6ac5f07e531e153f5b72",
+    "mtime": 1796207815.9724655,
+    "seen": 1796207959.772581,
+    "ast_hash": "aec638aa38a87b2dca9ffb52bc9699b2",
     "semantic_hash": ""
   },
   "src/transactions/interfaces/transaction.interface.ts": {
@@ -864,9 +864,9 @@
     "semantic_hash": ""
   },
   "src/statistics/statistics.dto.ts": {
-    "mtime": 1796204531.8231602,
-    "seen": 1796206077.9317079,
-    "ast_hash": "188b3b57bf52b2e9201c4c7ad4f08c27",
+    "mtime": 1796207814.6665294,
+    "seen": 1796207959.772579,
+    "ast_hash": "9d865a0c90b831f1b3ae61b3eb0908ad",
     "semantic_hash": ""
   },
   "src/statistics/parse-currency.pipe.spec.ts": {
