@@ -6,6 +6,7 @@ import {
 } from '../forecasting/core/aggregate/monthly';
 import { addMonths, type MonthKey } from '../forecasting/core/calendar';
 import type { CategoryMapping } from '../forecasting/core/inflation/mapping';
+import type { NormalizedTransaction } from '../forecasting/core/normalize/types';
 import {
   computePersonalInflation,
   type PersonalInflationResult,
@@ -55,6 +56,10 @@ export interface CurrencySupport {
 
 export interface InflationContext {
   currency: string;
+  /** Today in the user's timezone. */
+  today: string;
+  /** All of the user's normalized transactions (every currency). */
+  transactions: NormalizedTransaction[];
   settings: ResolvedForecastSettings;
   dataset: MonthlyDataset;
   mappings: CategoryMapping[];
@@ -186,6 +191,8 @@ export class InflationNormalizationService {
 
     return {
       currency: upper,
+      today: financial.today,
+      transactions: financial.normalized.transactions,
       settings,
       dataset,
       mappings,

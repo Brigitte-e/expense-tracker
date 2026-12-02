@@ -780,9 +780,9 @@
     "semantic_hash": ""
   },
   "migrations/app/refs/db.json": {
-    "mtime": 1796210579.8508914,
-    "seen": 1796214485.4043431,
-    "ast_hash": "cb5b3506a979066e3999cae08281b589",
+    "mtime": 1796215683.3164587,
+    "seen": 1796215837.198803,
+    "ast_hash": "2e05c90e9df235801dc8223bdeddffb4",
     "semantic_hash": ""
   },
   "migrations/snapshots/382f7a4ba879525cfa7c301923cb9f6323a2de3d000de32fec61bc6a69037f64/contract.d.ts": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "src/forecasting/forecast-data.service.ts": {
-    "mtime": 1796214323.1864762,
-    "seen": 1796214485.404397,
-    "ast_hash": "5ca817d77b992ff64e94b76ead6b31e6",
+    "mtime": 1796215791.3147056,
+    "seen": 1796215837.198874,
+    "ast_hash": "dfb02c87aa7d39a201cf8b06228e15f5",
     "semantic_hash": ""
   },
   "src/forecasting/forecast-settings.ts": {
@@ -1092,9 +1092,9 @@
     "semantic_hash": ""
   },
   "src/inflation/inflation-normalization.service.ts": {
-    "mtime": 1796215216.5985706,
-    "seen": 1796215530.587874,
-    "ast_hash": "47e107e7ba24ec44340e32adc77867c2",
+    "mtime": 1796215791.3141394,
+    "seen": 1796215837.198904,
+    "ast_hash": "e381beadd8ac128f08abc3f8617cb1f5",
     "semantic_hash": ""
   },
   "src/inflation/inflation-sync.service.spec.ts": {
@@ -1110,21 +1110,21 @@
     "semantic_hash": ""
   },
   "src/inflation/inflation.controller.ts": {
-    "mtime": 1796215275.6989677,
-    "seen": 1796215530.587876,
-    "ast_hash": "38aeaa3869cb2c416e45c3a36ab76fe0",
+    "mtime": 1796215801.0104306,
+    "seen": 1796215837.1989062,
+    "ast_hash": "35e152eac0272473da531d5f491c1504",
     "semantic_hash": ""
   },
   "src/inflation/inflation.dto.ts": {
-    "mtime": 1796215275.5966706,
-    "seen": 1796215530.587877,
-    "ast_hash": "8aa64ca05f6f488366bac4472a5a427e",
+    "mtime": 1796215801.010015,
+    "seen": 1796215837.198907,
+    "ast_hash": "826b83c1194a78f4b61bb7daceb27c09",
     "semantic_hash": ""
   },
   "src/inflation/inflation.mapper.ts": {
-    "mtime": 1796215301.3848784,
-    "seen": 1796215530.587878,
-    "ast_hash": "bff25a697aa3fc78331d177be1182281",
+    "mtime": 1796215807.9989426,
+    "seen": 1796215837.1989079,
+    "ast_hash": "aec0c5c2c48445662ebd281386a1398c",
     "semantic_hash": ""
   },
   "src/inflation/inflation.module.ts": {
@@ -1167,6 +1167,12 @@
     "mtime": 1796215125.2692828,
     "seen": 1796215530.587883,
     "ast_hash": "e3b1ff59afaf3736c85cbfce51e1fdef",
+    "semantic_hash": ""
+  },
+  "src/inflation/inflation-normalization.service.spec.ts": {
+    "mtime": 1796215821.0224528,
+    "seen": 1796215837.198903,
+    "ast_hash": "865db7b9324e46b177b00ec0c3d75385",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

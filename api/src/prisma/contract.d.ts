@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'881a0b1c278b077c65e0b80d0ee2c76b8b11a937f663cfdcac9f973a7fcb3b27'>;
+  StorageHashBase<'e228692b07fc9bf035130a4a5c08e7e191f6c55e463be1933fe3951646504d45'>;
 export type ExecutionHash =
-  ExecutionHashBase<'5b190041be9ecf824649d688cd7b667192e16f759afebe8ff525444788e4f4d0'>;
+  ExecutionHashBase<'2d67b76c71d6bef3a270b2de6c411496e9cd8c4003b0a384d1777b129fa92f17'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -451,6 +451,29 @@ export namespace Models {
     source: FieldOutputTypes['public']['InflationSyncState']['source'];
     readonly [RelationKeys]?: never;
   };
+  export type public_RecurringPattern = {
+    amount: FieldOutputTypes['public']['RecurringPattern']['amount'];
+    amountType: FieldOutputTypes['public']['RecurringPattern']['amountType'];
+    anchorDay: FieldOutputTypes['public']['RecurringPattern']['anchorDay'];
+    category: FieldOutputTypes['public']['RecurringPattern']['category'];
+    createdAt: FieldOutputTypes['public']['RecurringPattern']['createdAt'];
+    currency: FieldOutputTypes['public']['RecurringPattern']['currency'];
+    direction: FieldOutputTypes['public']['RecurringPattern']['direction'];
+    endDate: FieldOutputTypes['public']['RecurringPattern']['endDate'];
+    frequency: FieldOutputTypes['public']['RecurringPattern']['frequency'];
+    id: FieldOutputTypes['public']['RecurringPattern']['id'];
+    isSalary: FieldOutputTypes['public']['RecurringPattern']['isSalary'];
+    key: FieldOutputTypes['public']['RecurringPattern']['key'];
+    kind: FieldOutputTypes['public']['RecurringPattern']['kind'];
+    label: FieldOutputTypes['public']['RecurringPattern']['label'];
+    nextDate: FieldOutputTypes['public']['RecurringPattern']['nextDate'];
+    scheduledChanges: FieldOutputTypes['public']['RecurringPattern']['scheduledChanges'];
+    status: FieldOutputTypes['public']['RecurringPattern']['status'];
+    updatedAt: FieldOutputTypes['public']['RecurringPattern']['updatedAt'];
+    userId: FieldOutputTypes['public']['RecurringPattern']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Transaction = {
     amount: FieldOutputTypes['public']['Transaction']['amount'];
     categoryId: FieldOutputTypes['public']['Transaction']['categoryId'];
@@ -492,6 +515,7 @@ export namespace Models {
     forecastSettings: public_ForecastSettings | null;
     imports: public_Import[];
     inflationMappings: public_InflationCategoryMapping[];
+    recurringPatterns: public_RecurringPattern[];
     transactions: public_Transaction[];
     readonly [RelationKeys]?:
       | 'accounts'
@@ -501,6 +525,7 @@ export namespace Models {
       | 'forecastSettings'
       | 'imports'
       | 'inflationMappings'
+      | 'recurringPatterns'
       | 'transactions';
   };
 }
@@ -515,6 +540,7 @@ export declare const models: {
     InflationCategoryMapping: Models.public_InflationCategoryMapping;
     InflationObservation: Models.public_InflationObservation;
     InflationSyncState: Models.public_InflationSyncState;
+    RecurringPattern: Models.public_RecurringPattern;
     Transaction: Models.public_Transaction;
     TransactionClassificationOverride: Models.public_TransactionClassificationOverride;
     User: Models.public_User;
@@ -1148,6 +1174,151 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly recurring_patterns: {
+              columns: {
+                readonly amount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                  readonly many: false;
+                };
+                readonly amountType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly anchorDay: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly currency: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly direction: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly endDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly frequency: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isSalary: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly key: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly nextDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly scheduledChanges: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'key'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'recurring_patterns_userId_idx_a489d58a';
+                  readonly prefix: 'recurring_patterns_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'recurring_patterns';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly transaction_classification_overrides: {
               columns: {
                 readonly createdAt: {
@@ -1449,6 +1620,10 @@ type ContractBase = Omit<
     readonly inflation_sync_state: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'InflationSyncState';
+    };
+    readonly recurring_patterns: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'RecurringPattern';
     };
     readonly transaction_classification_overrides: {
       readonly namespace: 'public' & NamespaceId;
@@ -1992,6 +2167,132 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly RecurringPattern: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                };
+              };
+              readonly amountType: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly anchorDay: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly direction: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly endDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly frequency: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isSalary: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly key: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nextDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly scheduledChanges: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'recurring_patterns';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amount: { readonly column: 'amount' };
+                readonly amountType: { readonly column: 'amountType' };
+                readonly anchorDay: { readonly column: 'anchorDay' };
+                readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly currency: { readonly column: 'currency' };
+                readonly direction: { readonly column: 'direction' };
+                readonly endDate: { readonly column: 'endDate' };
+                readonly frequency: { readonly column: 'frequency' };
+                readonly id: { readonly column: 'id' };
+                readonly isSalary: { readonly column: 'isSalary' };
+                readonly key: { readonly column: 'key' };
+                readonly kind: { readonly column: 'kind' };
+                readonly label: { readonly column: 'label' };
+                readonly nextDate: { readonly column: 'nextDate' };
+                readonly scheduledChanges: { readonly column: 'scheduledChanges' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly Transaction: {
             readonly fields: {
               readonly amount: {
@@ -2280,6 +2581,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly recurringPatterns: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'RecurringPattern';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly transactions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2446,6 +2758,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'inflation_sync_state';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'recurring_patterns';
             readonly field: 'id';
             readonly namespace: 'public';
           };

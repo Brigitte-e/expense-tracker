@@ -36,6 +36,7 @@ model User {
   forecastSettings        ForecastSettings?
   classificationOverrides TransactionClassificationOverride[]
   inflationMappings       InflationCategoryMapping[]
+  recurringPatterns       RecurringPattern[]
 
   @@map("users")
 }
@@ -227,4 +228,45 @@ model InflationCategoryMapping {
 
   @@unique([userId, categoryName])
   @@map("inflation_category_mappings")
+}
+
+// A user's decision about a recurring payment, or a manually created one.
+// Detection itself is recomputed from transactions; this keeps what the
+// user confirmed, rejected or changed.
+model RecurringPattern {
+  id               Uuid              @id @onCreate(uuid())
+  // Detection key (hash of currency, direction and merchant), or 'manual-<id>'.
+  key              String
+  currency         String
+  // 'INFLOW' or 'OUTFLOW'
+  direction        String
+  label            String
+  category         String
+  // Transaction kind, e.g. 'CONSUMPTION', 'SALARY', 'LOAN_PRINCIPAL'.
+  kind             String
+  // 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL'
+  frequency        String?
+  // 'DETECTED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'MANUAL'
+  status           String
+  // 'FIXED' or 'VARIABLE'; null keeps the detected value.
+  amountType       String?
+  // Expected amount per payment; null keeps the detected amount.
+  amount           NumericString(19, 4)?
+  anchorDay        Int?
+  // 'YYYY-MM-DD': next expected payment; null keeps the detected date.
+  nextDate         String?
+  // 'YYYY-MM-DD': no payments after this day (cancellations).
+  endDate          String?
+  // [{ effectiveMonth: 'YYYY-MM', amount: '33.0000' }]: known future price changes.
+  scheduledChanges Jsonb?
+  // Treat this income as salary.
+  isSalary         Boolean?
+  createdAt        TimestamptzString @default(now())
+  updatedAt        TimestamptzString @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, key])
+  @@map("recurring_patterns")
 }

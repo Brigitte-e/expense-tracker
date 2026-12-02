@@ -155,13 +155,95 @@ Assumptions to revisit:
 
 **Deferred to Phase 3:** observed price changes of confirmed recurring payments, because they need recurring detection.
 
+## 4c. Deterministic forecasting (Steps 8–14)
+
+**Recurring detection** (`core/recurring/detect.ts`):
+- **Grouping:** by currency, direction and normalized merchant. Several payments on the same day are summed.
+- **Frequencies:** weekly, biweekly, monthly, quarterly, semiannual and annual. Intervals are calendar-aware: month gaps are compared in calendar months, and anchors like the 31st clamp to short months.
+- **Minimum payments:** 4 weekly, 3 for biweekly to quarterly, 2 for semiannual and annual. Two-payment patterns need equal amounts.
+- **Fixed vs variable:** a payment is FIXED when each stable segment stays within 2% of its first amount, so slow drift is caught. Otherwise it is VARIABLE.
+- **Observed price changes:** only for outgoing payments, and only into an established new level (for example €30 → €33, +10%). They are kept separate from official inflation.
+- **Score:** 0.35 interval + 0.25 amount + 0.2 count + 0.2 recency. It is a heuristic and labelled "not a probability".
+- **Recency** is measured against the end of each currency's data, so gaps in imported statements don't look like cancellations.
+- **Salary-like:** steady monthly or biweekly income (≥3 payments, score ≥ 0.6).
+
+**User decisions** (`recurring_patterns`, merged in `schedule.ts`):
+- REJECTED: never modeled.
+- CONFIRMED / MANUAL: always modeled, with the user's amount, dates, frequency and scheduled price changes.
+- CANCELLED: modeled up to its end date.
+- DETECTED: modeled automatically when (interval, amount, count) strength ≥ 0.7. Lapsed patterns are modeled only for the past.
+- A modeled pattern's past payments leave the residual series, and its future payments are scheduled. Nothing is counted twice.
+
+**Models** (`core/models/models.ts`), all pure and deterministic:
+
+| Model | Notes |
+|---|---|
+| naive | last value (baseline) |
+| mean | historical mean |
+| MA(3/6/12) | moving averages |
+| WMA(6) | linear weights |
+| SES | α grid-searched on in-sample one-step SSE |
+| damped Holt | α, β, φ ∈ {0.8, 0.9, 0.98} |
+| seasonal naive | same month last year |
+| intermittent | frequency × size |
+| Croston SBA | intermittent-demand method |
+
+**Backtesting and selection** (`core/backtest/backtest.ts`):
+- **Rolling origin:** fit on values[0..o), predict o+h−1. A spy test checks the model never sees the target or anything later.
+- **Metrics:** MAE, RMSE, WAPE (null when actuals sum to zero) and bias.
+- **Eligibility by complete months** (configurable):
+
+  | Complete months | Models added |
+  |---|---|
+  | 1 | naive, mean |
+  | 3 | MA3 |
+  | 6 | MA6, WMA, SES, intermittent, Croston |
+  | 12 | MA12, damped Holt |
+  | 24 | seasonal naive (two full seasons; raised from 12 after it copied a previous landlord's January payment) |
+
+- **Comparison:** every candidate is scored on the same origins. The most data-hungry candidates are dropped when they leave fewer than 3 validation points.
+- **Metric:** one-month MAE, averaged with three-month MAE when the horizon is longer than 1 and three-month errors exist.
+- **Simplicity:** the simplest model within 5% of the best wins.
+- **Intermittent series** (≥30% zero months): selection is limited to averages and intermittent models, because MAE otherwise favours repeating the last spike.
+- **Fallback:** a transparent 12-month mean when validation is impossible.
+- Validation is **retrospective**: it uses today's inflation data, not real-time vintages.
+
+**Future inflation** (`core/projection/inflation.ts`):
+- r₀ = ½·latest YoY + ½·mean YoY over 12 months.
+- rate(k) = 2% + (r₀ − 2%)·e^(−k/12) + scenario shift. Shifts: optimistic −1 pt, baseline 0, pessimistic +1.5 pts.
+- Override precedence: category rate > general trajectory > general rate > derived.
+- Prices are compounded monthly with (1+r)^(1/12). Zero and negative rates are supported.
+- These are scenario assumptions, not official forecasts.
+
+**Engine** (`core/projection/engine.ts`):
+- The training window is the newest run of consecutive COMPLETE months. The forecast starts next month.
+- Per category and month: fixed recurring (contract amounts, never inflated) + variable recurring (recent amount × future category price change) + residual model (real history at reference prices × projected price ratio).
+- No-inflation counterfactual: the same real forecast at prices frozen at the last observation. Inflation impact is the difference.
+- Trend impact is the forecast minus the recent real mean, at projected prices.
+- **Income:**
+  - Modeled recurring income is scheduled at its latest amount, with optional salary growth (default 0) and no automatic inflation.
+  - Residual income is forecast with a selected model on nominal values.
+  - Recurring taxes reduce income.
+- **Savings:** S = I − E, rate = S/I (null when I ≤ 0), accumulated savings.
+- **Liquidity:**
+  - Starts from `forecast_settings.startingBalances[currency]`, rolled forward with actual flows since its date. Without it the balance is null with a warning.
+  - Net cash flow = savings + recurring loan, investment and transfer flows.
+  - Real balance = nominal ÷ (personal price level / today's level), using the personal basket weights.
+- **Explanations** are templates filled from the computed numbers. A test checks the amounts in the text against the forecast.
+- **Warnings:** forecast gap, shortened window, limited history, missing balance, and long horizon (>12 months, >24 months: high uncertainty).
+
+**Real-data check** (read-only; EUR; live Eurostat; no saved decisions):
+- **Detection:** salary (≈€3,700/month, salary-like), rent (€1,061–1,088, with an observed +2.5% change), a subscription (+2.0%), and lapsed instalments.
+- **Models chosen** include damped Holt and MA6 for groceries (WAPE 0.06–0.13), Croston for transport and beauty, and MA3 for education.
+- **Main limitation:** OTHER holds about €1,600–3,700 a month of large uncategorized transfers, including a single €16k month. Its mean-model forecast drives projected savings negative (about −€730 a month). Categorizing these transfers, or marking them as TRANSFER or INVESTMENT, is the fix. Robust or outlier models are Phase 6 candidates.
+
 ## 5. Database migrations
 
 | Migration | Phase | Contents | Status |
 |---|---|---|---|
 | `20261202T1220_forecast_foundation` | 1 | `forecast_settings`, `transaction_classification_overrides` (cascade on transaction delete) | planned and checked; **not yet applied** to the hosted DB |
 | `20261202T1234_inflation` | 2 | `inflation_observations` (unique dataset+country+coicop+period), `inflation_sync_state` (unique source+country), `inflation_category_mappings` (unique user+category) | planned and checked; **not yet applied** |
-| recurring | 3 | `recurring_patterns` | pending |
+| `20261202T1253_recurring_patterns` | 3 | `recurring_patterns` (unique user+key) | planned and checked; **not yet applied** |
 | forecast runs | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | pending |
 | goals | 5 | `financial_goals` | pending |
 
@@ -201,6 +283,20 @@ All migrations are additive. No existing table or column is changed.
 - `DELETE /inflation/categories/:category`
 - `GET /inflation/personal`
 - `GET /inflation/real-spending`
+
+**Phase 3, created:**
+- `api/src/forecasting/core/recurring/{types,detect,schedule}.ts` and spec
+- `api/src/forecasting/core/models/models.ts` and spec
+- `api/src/forecasting/core/backtest/backtest.ts`
+- `api/src/forecasting/core/projection/{inflation,engine}.ts` and spec
+- `api/src/recurring/{recurring.module,recurring.controller,recurring.service,recurring.dto,recurring.pipes}.ts` and spec
+- `api/src/forecast/{forecast.module,forecast-engine.service}.ts` and spec
+
+**Phase 3 endpoints:**
+- `GET /recurring-transactions`
+- `PATCH /recurring-transactions/:key`
+- `POST /recurring-transactions`
+- `DELETE /recurring-transactions/:key`
 
 **Planned (later phases):**
 - `api/src/forecasting/core/{recurring,models,backtest,projection,scenario,montecarlo,goals,explain}/`
@@ -253,10 +349,14 @@ All migrations are additive. No existing table or column is changed.
 - [ ] Apply migrations to the database (user/CI)
 
 ### Phase 3: Deterministic forecasting MVP
-- [ ] Recurring detection plus user management (including salary promotion of steady employer income)
-- [ ] Models, rolling-origin backtesting, selection
-- [ ] Inflation projection scenarios
-- [ ] Expense, income, savings and liquidity forecasts with explanations
+- [x] Recurring detection plus user management (confirm, reject, edit, cancel, manual, scheduled price changes, salary flag)
+- [x] Observed recurring-payment price changes (moved here from Phase 2)
+- [x] Models, rolling-origin backtesting, MAE/RMSE/WAPE/bias, automatic selection with simplicity preference
+- [x] Inflation projection scenarios with overrides; no-inflation counterfactual
+- [x] Expense, income, savings and liquidity forecasts with explanations and warnings
+- [x] Tests 11–19 and 32, plus acceptance examples (1000→1050, rent stays 950, S = I − E). 419 tests in the API suite; the only failures are the 4 pre-existing parser suites
+- [x] Real-data check (read-only)
+- [ ] Forecast HTTP API and persistence (Phase 4)
 
 ### Phase 4: Application integration
 - [ ] Scenario engine, persistence, REST API, freshness and recalculation
