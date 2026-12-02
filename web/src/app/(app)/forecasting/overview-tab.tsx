@@ -4,12 +4,14 @@ import {
   useForecastControllerHistory,
   useForecastControllerLatest,
 } from '@/lib/api/generated/endpoints/forecast/forecast';
-import type { ForecastRunDto, HistoryMonthDto } from '@/lib/api/generated/model';
+import { useGoalsControllerList } from '@/lib/api/generated/endpoints/goals/goals';
+import type { ForecastRunDto, GoalDto, HistoryMonthDto, SimulationDto } from '@/lib/api/generated/model';
 import { formatMoney, formatOptionalMoney, formatRate, formatSignedMoney, UNCERTAINTY_LABEL } from '@/lib/forecast/format';
+import { useSimulation } from '@/lib/forecast/simulation';
 import { formatMonth } from '@/lib/statistics/format';
 import { LoadError } from '../dashboard/load-error';
 import type { Horizon } from './forecasting';
-import { ChartTable, LineChart, type ChartSeries } from './line-chart';
+import { ChartTable, LineChart, type ChartBand, type ChartSeries } from './line-chart';
 import { Assumptions, RunStatus, Section, Tile, Warnings } from './shared';
 
 /** History months shown before the forecast. */
@@ -27,6 +29,8 @@ export function OverviewTab({ currency, horizon }: { currency: string; horizon: 
   const optimistic = useForecast(currency, horizon, 'OPTIMISTIC');
   const pessimistic = useForecast(currency, horizon, 'PESSIMISTIC');
   const history = useForecastControllerHistory({ currency });
+  const simulation = useSimulation(currency, horizon);
+  const goals = useGoalsControllerList({ currency });
 
   if (!baseline.data) {
     if (baseline.error && baseline.error.status !== 401) {
@@ -95,10 +99,19 @@ export function OverviewTab({ currency, horizon }: { currency: string; horizon: 
       )}
 
       <CashFlowChart run={run} history={history.data ?? []} currency={currency} />
+      {simulation.data ? (
+        <RiskSection simulation={simulation.data} currency={currency} />
+      ) : simulation.error && simulation.error.status !== 401 ? (
+        <LoadError what="the risk analysis" error={simulation.error} retrying={simulation.isFetching} onRetry={() => void simulation.refetch()} />
+      ) : (
+        <p className="text-sm text-zinc-500">Simulating possible outcomes…</p>
+      )}
       <SavingsChart
         run={run}
         optimistic={optimistic.data}
         pessimistic={pessimistic.data}
+        simulation={simulation.data}
+        goals={(goals.data ?? []).filter((goal) => goal.status === 'ACTIVE')}
         currency={currency}
       />
 
@@ -147,15 +160,85 @@ function CashFlowChart({ run, history, currency }: { run: ForecastRunDto; histor
   );
 }
 
+const QUALITY: Record<string, string> = {
+  CALIBRATED: 'Ranges are based on at least 12 months of the models’ past errors.',
+  INDICATIVE: 'Ranges rest on less than a year of the models’ past errors: treat them as indicative.',
+  INSUFFICIENT: 'Too little history to estimate ranges or probabilities.',
+};
+
+const chance = (value: number | null | undefined) =>
+  value === null || value === undefined ? '—' : value < 0.01 && value > 0 ? '<1%' : value > 0.99 && value < 1 ? '>99%' : formatRate(value).replace('.0%', '%');
+
+/** Probabilistic view: how likely shortfalls are, from Monte Carlo simulations. */
+function RiskSection({ simulation, currency }: { simulation: SimulationDto; currency: string }) {
+  const first = simulation.months[0];
+  const last = simulation.months[simulation.months.length - 1];
+  const coverage90 = simulation.coverage?.find((row) => row.nominal === 0.9);
+  return (
+    <Section title="Risk">
+      <p className="text-sm text-zinc-500">
+        {QUALITY[simulation.quality]}{' '}
+        {simulation.quality !== 'INSUFFICIENT' &&
+          `From ${simulation.simulations.toLocaleString('en')} simulations of the ${simulation.scenarioName.toLowerCase()} forecast. Probabilities describe the variation seen in your history; they are not guarantees.`}
+      </p>
+      {first && last && (
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Tile
+            label="Chance of spending more than you earn"
+            value={chance(first.probabilityNegativeCashFlow)}
+            hint={`In ${formatMonth(first.month)}`}
+          />
+          <Tile
+            label="Chance of at least one such month"
+            value={chance(simulation.risk.anyNegativeCashFlow)}
+            hint={`Within ${simulation.horizon} months`}
+          />
+          <Tile
+            label="Chance of savings below zero"
+            value={chance(simulation.risk.negativeAccumulatedSavingsAtEnd)}
+            hint={`Added up to ${formatMonth(last.month)}`}
+          />
+          <Tile
+            label="Chance of going below your minimum balance"
+            value={chance(simulation.risk.anyBelowMinimum)}
+            hint={
+              simulation.minimumBalance === null
+                ? 'Set a balance and a minimum in the settings below'
+                : `Minimum ${formatMoney(simulation.minimumBalance, currency)}`
+            }
+          />
+        </dl>
+      )}
+      {first && (
+        <p className="text-sm">
+          Savings in {formatMonth(first.month)}: most likely about {formatSignedMoney(first.savings.p50, currency)}; 8 in 10
+          simulations fall between {formatSignedMoney(first.savings.p10, currency)} and {formatSignedMoney(first.savings.p90, currency)}.
+        </p>
+      )}
+      <p className="text-xs text-zinc-500">
+        {coverage90
+          ? `Check against your history: 90% ranges built from earlier months contained ${chance(coverage90.observed)} of ${coverage90.count} later months.`
+          : 'Not enough history yet to check how often past ranges contained the actual result.'}
+      </p>
+      <Warnings warnings={simulation.warnings} />
+      <Assumptions items={simulation.assumptions} />
+    </Section>
+  );
+}
+
 function SavingsChart({
   run,
   optimistic,
   pessimistic,
+  simulation,
+  goals,
   currency,
 }: {
   run: ForecastRunDto;
   optimistic: ForecastRunDto | undefined;
   pessimistic: ForecastRunDto | undefined;
+  simulation: SimulationDto | undefined;
+  goals: GoalDto[];
   currency: string;
 }) {
   const months = run.months.map((month) => month.month);
@@ -176,16 +259,60 @@ function SavingsChart({
         ]
       : []),
   ];
+  const simulated = simulation && simulation.months.length === months.length ? simulation.months : null;
+  if (simulated) {
+    series.splice(1, 0, {
+      key: 'median',
+      label: 'Median of simulations',
+      color: 'var(--chart-1)',
+      values: simulated.map((m) => m.accumulatedSavings.p50),
+      dashed: true,
+    });
+  }
+  // Goal targets as reference lines (they share the same savings, in priority order).
+  for (const goal of goals.slice(0, 3)) {
+    series.push({
+      key: `goal-${goal.id}`,
+      label: `Goal: ${goal.name}`,
+      color: 'var(--chart-5)',
+      values: months.map(() => goal.targetAmount - goal.allocatedAmount),
+      dashed: true,
+    });
+  }
+  const bands: ChartBand[] = simulated
+    ? [
+        {
+          key: 'p5-p95',
+          label: '90% of simulations',
+          color: 'var(--chart-1)',
+          low: simulated.map((m) => m.accumulatedSavings.p5),
+          high: simulated.map((m) => m.accumulatedSavings.p95),
+          opacity: 0.1,
+        },
+        {
+          key: 'p10-p90',
+          label: '80% of simulations',
+          color: 'var(--chart-1)',
+          low: simulated.map((m) => m.accumulatedSavings.p10),
+          high: simulated.map((m) => m.accumulatedSavings.p90),
+          opacity: 0.18,
+        },
+      ]
+    : [];
   const format = (value: number) => formatSignedMoney(value, currency);
   return (
     <Section title="Accumulated savings">
       <p className="text-sm text-zinc-500">
         Savings capacity added up from {formatMonth(run.firstMonth)}, starting at zero; this is not a bank balance.
-        {hasBalance ? ' The liquid balance starts from your saved balance.' : ''} The lower and higher inflation lines are
-        scenario assumptions, not official forecasts or prediction intervals.
+        {hasBalance ? ' The liquid balance starts from your saved balance.' : ''}{' '}
+        {simulated
+          ? 'Shaded areas are prediction ranges from the simulations (statistical uncertainty). '
+          : ''}
+        The lower and higher inflation lines are scenario assumptions (scenario uncertainty), not official forecasts.
+        {goals.length > 0 ? ' Goal lines show what each goal still needs.' : ''}
       </p>
-      <LineChart months={months} series={series} format={format} label="Accumulated savings by month" />
-      <ChartTable months={months} series={series} format={format} caption="Accumulated savings by month" />
+      <LineChart months={months} series={series} bands={bands} format={format} label="Accumulated savings by month" />
+      <ChartTable months={months} series={series} bands={bands} format={format} caption="Accumulated savings by month" />
     </Section>
   );
 }

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4ad2b5fed484dad4c30d0a852161910a1add50cc5c0f95605faa8ab6add5e23c'>;
+  StorageHashBase<'1fd5d0269c5f22aca587d57756440c19bf8545202dffc4fddc0f26b65db76631'>;
 export type ExecutionHash =
-  ExecutionHashBase<'66e8c522805dd6b396bf5dbc4c866f9e63d069fc24d9c53cf6e7aaff58fb6e3e'>;
+  ExecutionHashBase<'e375151895b94f4c8cb6bf75d99ddd62e94b327db28f51b9bbbf6abc1eb01fa8'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -386,6 +386,40 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'category' | 'user';
   };
+  export type public_FinancialGoal = {
+    allocatedAmount: FieldOutputTypes['public']['FinancialGoal']['allocatedAmount'];
+    createdAt: FieldOutputTypes['public']['FinancialGoal']['createdAt'];
+    currency: FieldOutputTypes['public']['FinancialGoal']['currency'];
+    fundingRule: FieldOutputTypes['public']['FinancialGoal']['fundingRule'];
+    id: FieldOutputTypes['public']['FinancialGoal']['id'];
+    inflationAdjusted: FieldOutputTypes['public']['FinancialGoal']['inflationAdjusted'];
+    monthlyContribution: FieldOutputTypes['public']['FinancialGoal']['monthlyContribution'];
+    name: FieldOutputTypes['public']['FinancialGoal']['name'];
+    priority: FieldOutputTypes['public']['FinancialGoal']['priority'];
+    status: FieldOutputTypes['public']['FinancialGoal']['status'];
+    targetAmount: FieldOutputTypes['public']['FinancialGoal']['targetAmount'];
+    targetDate: FieldOutputTypes['public']['FinancialGoal']['targetDate'];
+    type: FieldOutputTypes['public']['FinancialGoal']['type'];
+    updatedAt: FieldOutputTypes['public']['FinancialGoal']['updatedAt'];
+    userId: FieldOutputTypes['public']['FinancialGoal']['userId'];
+    predictions: public_FinancialGoalPrediction[];
+    user: public_User;
+    readonly [RelationKeys]?: 'predictions' | 'user';
+  };
+  export type public_FinancialGoalPrediction = {
+    createdAt: FieldOutputTypes['public']['FinancialGoalPrediction']['createdAt'];
+    expectedCompletionMonth: FieldOutputTypes['public']['FinancialGoalPrediction']['expectedCompletionMonth'];
+    goalId: FieldOutputTypes['public']['FinancialGoalPrediction']['goalId'];
+    goalsKey: FieldOutputTypes['public']['FinancialGoalPrediction']['goalsKey'];
+    id: FieldOutputTypes['public']['FinancialGoalPrediction']['id'];
+    probability: FieldOutputTypes['public']['FinancialGoalPrediction']['probability'];
+    result: FieldOutputTypes['public']['FinancialGoalPrediction']['result'];
+    runId: FieldOutputTypes['public']['FinancialGoalPrediction']['runId'];
+    status: FieldOutputTypes['public']['FinancialGoalPrediction']['status'];
+    goal: public_FinancialGoal;
+    run: public_ForecastRun;
+    readonly [RelationKeys]?: 'goal' | 'run';
+  };
   export type public_ForecastCategoryValue = {
     annualInflationRate: FieldOutputTypes['public']['ForecastCategoryValue']['annualInflationRate'];
     category: FieldOutputTypes['public']['ForecastCategoryValue']['category'];
@@ -475,10 +509,18 @@ export namespace Models {
     trainingTo: FieldOutputTypes['public']['ForecastRun']['trainingTo'];
     userId: FieldOutputTypes['public']['ForecastRun']['userId'];
     categoryValues: public_ForecastCategoryValue[];
+    goalPredictions: public_FinancialGoalPrediction[];
     modelEvaluations: public_ForecastModelEvaluation[];
     monthlyValues: public_ForecastMonthlyValue[];
+    simulations: public_ForecastSimulation[];
     user: public_User;
-    readonly [RelationKeys]?: 'categoryValues' | 'modelEvaluations' | 'monthlyValues' | 'user';
+    readonly [RelationKeys]?:
+      | 'categoryValues'
+      | 'goalPredictions'
+      | 'modelEvaluations'
+      | 'monthlyValues'
+      | 'simulations'
+      | 'user';
   };
   export type public_ForecastScenario = {
     base: FieldOutputTypes['public']['ForecastScenario']['base'];
@@ -505,6 +547,19 @@ export namespace Models {
     userId: FieldOutputTypes['public']['ForecastSettings']['userId'];
     user: public_User;
     readonly [RelationKeys]?: 'user';
+  };
+  export type public_ForecastSimulation = {
+    createdAt: FieldOutputTypes['public']['ForecastSimulation']['createdAt'];
+    id: FieldOutputTypes['public']['ForecastSimulation']['id'];
+    quality: FieldOutputTypes['public']['ForecastSimulation']['quality'];
+    residualMonths: FieldOutputTypes['public']['ForecastSimulation']['residualMonths'];
+    result: FieldOutputTypes['public']['ForecastSimulation']['result'];
+    runId: FieldOutputTypes['public']['ForecastSimulation']['runId'];
+    seed: FieldOutputTypes['public']['ForecastSimulation']['seed'];
+    settingsKey: FieldOutputTypes['public']['ForecastSimulation']['settingsKey'];
+    simulations: FieldOutputTypes['public']['ForecastSimulation']['simulations'];
+    run: public_ForecastRun;
+    readonly [RelationKeys]?: 'run';
   };
   export type public_Import = {
     bank: FieldOutputTypes['public']['Import']['bank'];
@@ -618,6 +673,7 @@ export namespace Models {
     categories: public_Category[];
     categoryRules: public_CategoryRule[];
     classificationOverrides: public_TransactionClassificationOverride[];
+    financialGoals: public_FinancialGoal[];
     forecastRuns: public_ForecastRun[];
     forecastScenarios: public_ForecastScenario[];
     forecastSettings: public_ForecastSettings | null;
@@ -630,6 +686,7 @@ export namespace Models {
       | 'categories'
       | 'categoryRules'
       | 'classificationOverrides'
+      | 'financialGoals'
       | 'forecastRuns'
       | 'forecastScenarios'
       | 'forecastSettings'
@@ -645,12 +702,15 @@ export declare const models: {
     Account: Models.public_Account;
     Category: Models.public_Category;
     CategoryRule: Models.public_CategoryRule;
+    FinancialGoal: Models.public_FinancialGoal;
+    FinancialGoalPrediction: Models.public_FinancialGoalPrediction;
     ForecastCategoryValue: Models.public_ForecastCategoryValue;
     ForecastModelEvaluation: Models.public_ForecastModelEvaluation;
     ForecastMonthlyValue: Models.public_ForecastMonthlyValue;
     ForecastRun: Models.public_ForecastRun;
     ForecastScenario: Models.public_ForecastScenario;
     ForecastSettings: Models.public_ForecastSettings;
+    ForecastSimulation: Models.public_ForecastSimulation;
     Import: Models.public_Import;
     InflationCategoryMapping: Models.public_InflationCategoryMapping;
     InflationObservation: Models.public_InflationObservation;
@@ -873,6 +933,245 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'categories';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly financial_goal_predictions: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly expectedCompletionMonth: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly goalId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly goalsKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly probability: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly result: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly runId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                {
+                  readonly columns: readonly ['goalId', 'runId', 'goalsKey'];
+                  readonly name: 'financial_goal_predictions_identity_key';
+                },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'financial_goal_predictions_goalId_idx_8733343e';
+                  readonly prefix: 'financial_goal_predictions_goalId_idx';
+                  readonly columns: readonly ['goalId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'financial_goal_predictions_runId_idx_a6016437';
+                  readonly prefix: 'financial_goal_predictions_runId_idx';
+                  readonly columns: readonly ['runId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'financial_goal_predictions';
+                    readonly columns: readonly ['goalId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'financial_goals';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'financial_goal_predictions';
+                    readonly columns: readonly ['runId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'forecast_runs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly financial_goals: {
+              columns: {
+                readonly allocatedAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly currency: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly fundingRule: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly inflationAdjusted: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly monthlyContribution: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly priority: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly targetAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                  readonly many: false;
+                };
+                readonly targetDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'financial_goals_userId_currency_idx_65df6407';
+                  readonly prefix: 'financial_goals_userId_currency_idx';
+                  readonly columns: readonly ['userId', 'currency'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'financial_goals_userId_idx_a489d58a';
+                  readonly prefix: 'financial_goals_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'financial_goals';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1667,6 +1966,94 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly forecast_simulations: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quality: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly residualMonths: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly result: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly runId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly seed: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly settingsKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly simulations: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                {
+                  readonly columns: readonly ['runId', 'settingsKey'];
+                  readonly name: 'forecast_simulations_identity_key';
+                },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'forecast_simulations_runId_idx_a6016437';
+                  readonly prefix: 'forecast_simulations_runId_idx';
+                  readonly columns: readonly ['runId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'forecast_simulations';
+                    readonly columns: readonly ['runId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'forecast_runs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly imports: {
               columns: {
                 readonly bank: {
@@ -2409,6 +2796,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CategoryRule';
     };
+    readonly financial_goal_predictions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FinancialGoalPrediction';
+    };
+    readonly financial_goals: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FinancialGoal';
+    };
     readonly forecast_category_values: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ForecastCategoryValue';
@@ -2432,6 +2827,10 @@ type ContractBase = Omit<
     readonly forecast_settings: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ForecastSettings';
+    };
+    readonly forecast_simulations: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ForecastSimulation';
     };
     readonly imports: { readonly namespace: 'public' & NamespaceId; readonly model: 'Import' };
     readonly inflation_category_mappings: {
@@ -2639,6 +3038,215 @@ type ContractBase = Omit<
                 readonly pattern: { readonly column: 'pattern' };
                 readonly priority: { readonly column: 'priority' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly FinancialGoal: {
+            readonly fields: {
+              readonly allocatedAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly fundingRule: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly inflationAdjusted: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly monthlyContribution: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly priority: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly targetAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 19; readonly scale: 4 };
+                };
+              };
+              readonly targetDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly predictions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FinancialGoalPrediction';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['goalId'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'financial_goals';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly allocatedAmount: { readonly column: 'allocatedAmount' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly currency: { readonly column: 'currency' };
+                readonly fundingRule: { readonly column: 'fundingRule' };
+                readonly id: { readonly column: 'id' };
+                readonly inflationAdjusted: { readonly column: 'inflationAdjusted' };
+                readonly monthlyContribution: { readonly column: 'monthlyContribution' };
+                readonly name: { readonly column: 'name' };
+                readonly priority: { readonly column: 'priority' };
+                readonly status: { readonly column: 'status' };
+                readonly targetAmount: { readonly column: 'targetAmount' };
+                readonly targetDate: { readonly column: 'targetDate' };
+                readonly type: { readonly column: 'type' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly FinancialGoalPrediction: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly expectedCompletionMonth: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly goalId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly goalsKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly probability: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly result: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly runId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly goal: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FinancialGoal';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['goalId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly run: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ForecastRun';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['runId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'financial_goal_predictions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly expectedCompletionMonth: { readonly column: 'expectedCompletionMonth' };
+                readonly goalId: { readonly column: 'goalId' };
+                readonly goalsKey: { readonly column: 'goalsKey' };
+                readonly id: { readonly column: 'id' };
+                readonly probability: { readonly column: 'probability' };
+                readonly result: { readonly column: 'result' };
+                readonly runId: { readonly column: 'runId' };
+                readonly status: { readonly column: 'status' };
               };
             };
           };
@@ -3187,6 +3795,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['runId'];
                 };
               };
+              readonly goalPredictions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FinancialGoalPrediction';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['runId'];
+                };
+              };
               readonly modelEvaluations: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3202,6 +3821,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'ForecastMonthlyValue';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['runId'];
+                };
+              };
+              readonly simulations: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ForecastSimulation';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -3390,6 +4020,78 @@ type ContractBase = Omit<
                 readonly timezone: { readonly column: 'timezone' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly ForecastSimulation: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly quality: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly residualMonths: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly result: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly runId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly seed: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly settingsKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly simulations: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly run: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ForecastRun';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['runId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'forecast_simulations';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly quality: { readonly column: 'quality' };
+                readonly residualMonths: { readonly column: 'residualMonths' };
+                readonly result: { readonly column: 'result' };
+                readonly runId: { readonly column: 'runId' };
+                readonly seed: { readonly column: 'seed' };
+                readonly settingsKey: { readonly column: 'settingsKey' };
+                readonly simulations: { readonly column: 'simulations' };
               };
             };
           };
@@ -4046,6 +4748,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly financialGoals: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FinancialGoal';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly forecastRuns: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -4246,6 +4959,22 @@ type ContractBase = Omit<
         {
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
+            readonly entry: 'financial_goal_predictions';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'financial_goals';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
             readonly entry: 'forecast_category_values';
             readonly field: 'id';
             readonly namespace: 'public';
@@ -4287,6 +5016,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'forecast_settings';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'forecast_simulations';
             readonly field: 'id';
             readonly namespace: 'public';
           };

@@ -84,6 +84,20 @@ describe('ForecastService', () => {
     expect(runs.get(second.runId)!.status).toBe('COMPLETED');
   });
 
+  it('resolve returns the stored run with its in-memory result and reuses it', async () => {
+    const { service, engine, repository } = setup();
+    const generated = await service.generate('user-1', { currency: 'EUR', horizon: 12 });
+    const resolved = await service.resolve('user-1', { currency: 'EUR', horizon: 12 });
+    expect(resolved.runId).toBe(generated.runId);
+    expect(resolved.fingerprint).toBe('fp-1');
+    expect(resolved.result).toBe(result);
+    expect(resolved.horizon).toBe(12);
+    expect(repository.create).toHaveBeenCalledTimes(1);
+    expect(repository.saveResult).toHaveBeenCalledTimes(1);
+    // The engine is deterministic: resolve recomputes in memory, never stores twice.
+    expect(engine.run).toHaveBeenCalledTimes(2);
+  });
+
   it('shares one computation between concurrent requests', async () => {
     const { service, engine } = setup();
     await Promise.all([service.generate('user-1', { currency: 'EUR' }), service.generate('user-1', { currency: 'EUR' })]);

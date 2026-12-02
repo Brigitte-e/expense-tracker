@@ -39,6 +39,8 @@ import type {
   ScenarioBody,
   ScenarioComparisonDto,
   ScenarioDto,
+  SimulateBody,
+  SimulationDto,
   UpdateForecastSettingsBody
 } from '../../model';
 
@@ -778,6 +780,73 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getForecastControllerCreateScenarioMutationOptions(options), queryClient);
+    }
+    export const getForecastControllerSimulateUrl = () => {
+
+
+
+
+  return `/forecast/simulate`
+}
+
+export const forecastControllerSimulate = async (simulateBody: SimulateBody, options?: Parameters<typeof apiFetch>[1]): Promise<SimulationDto> => {
+
+  return apiFetch<SimulationDto>(getForecastControllerSimulateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(simulateBody)
+  }
+);}
+
+
+
+
+
+export const getForecastControllerSimulateMutationKey = () => ['forecastControllerSimulate'] as const;
+
+export const getForecastControllerSimulateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSimulate>>, TError,ForecastControllerSimulateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSimulate>>, TError,ForecastControllerSimulateMutationVariables, TContext> => {
+
+const mutationKey = getForecastControllerSimulateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forecastControllerSimulate>>, ForecastControllerSimulateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  forecastControllerSimulate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForecastControllerSimulateMutationResult = NonNullable<Awaited<ReturnType<typeof forecastControllerSimulate>>>
+    export type ForecastControllerSimulateMutationBody = SimulateBody
+    export type ForecastControllerSimulateMutationError = ErrorType<unknown>
+    export type ForecastControllerSimulateMutationVariables = {data: SimulateBody}
+
+    export const useForecastControllerSimulate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSimulate>>, TError,ForecastControllerSimulateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forecastControllerSimulate>>,
+        TError,
+        ForecastControllerSimulateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getForecastControllerSimulateMutationOptions(options), queryClient);
     }
     export const getForecastControllerCompareUrl = () => {
 

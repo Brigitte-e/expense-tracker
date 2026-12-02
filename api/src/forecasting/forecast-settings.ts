@@ -1,11 +1,14 @@
 import { isValidTimeZone } from './core/calendar';
 
-export interface StartingBalance {
+// A type alias (not an interface) so it is assignable to a JSON column.
+export type StartingBalance = {
   /** Decimal string in the currency. */
   amount: string;
   /** 'YYYY-MM-DD': the day the balance was read. */
   asOf: string;
-}
+  /** Minimum liquid balance to keep (decimal string); simulations report the risk of going below it. */
+  minimum?: string;
+};
 
 export interface ResolvedForecastSettings {
   timezone: string;
@@ -72,6 +75,9 @@ export function resolveForecastSettings(
         startingBalances[currency.toUpperCase()] = {
           amount: entry.amount,
           asOf: entry.asOf,
+          ...(typeof entry.minimum === 'string' && /^-?\d+(\.\d{1,4})?$/.test(entry.minimum)
+            ? { minimum: entry.minimum }
+            : {}),
         };
       }
     }

@@ -302,6 +302,62 @@ Horizons are {1, 3, 6, 12, 24, 36, 60}. Months carry an uncertainty label: LOW �
 - Web: `tsc`, `eslint` and `next build` pass. The build ran as `--webpack` on a scratch copy, because the local `.next/cache/turbopack` contains duplicate "… 2" files that break Turbopack's cache and the user's dev server is using `.next`.
 - Real data: the compare endpoint and DTOs work. Inflation at 6% plus restaurants −20% changes 12-month savings by −€656 and −€167, and UAH is rejected with 422.
 - **Pending:** persistence on the hosted DB (the `forecast_runs` migration must be applied) and a signed-in browser check of `/forecasting`.
+- **Done in Phase 5:** after the migration was applied, persistence was verified on real data. Generating twice returns the same run id and identical values; `latest` reuses it; accuracy (60 and 120 rows) and explanations load; another user's run, accuracy and explanations return 404.
+
+## 4e. Probabilistic forecasting and goals (Steps 16–17)
+
+**Monte Carlo** (`core/montecarlo/`):
+- `random.ts`: seeded mulberry32 PRNG. The default seed is the first 31 bits of the run fingerprint, so identical inputs give identical simulations (test 25).
+- `quantiles.ts`: type-7 quantiles, P5/P10/P25/P50/P75/P90/P95 plus the mean.
+- `simulate.ts` builds each path around the deterministic forecast:
+  1. **Residuals.** The selected model's out-of-sample one-month errors (actual − predicted, now returned by `selectModel`) are aligned by month across income and every category, so each month is one vector. Whole vectors are resampled, which keeps correlations between categories.
+  2. **Circular block bootstrap.** Blocks are 3 consecutive months and wrap around, so every month is equally likely.
+  3. **Centring.** Errors are centred per series. Point forecasts already include past spikes (the mean includes them), so raw errors would count them twice. The simulated mean therefore matches the point forecast, up to the zero floor on spending.
+  4. **Small-sample widening** by √(1 + 1/n).
+  5. **Inflation paths.** The deviation from the scenario's annual rate follows resampled, centred historical month-to-month changes of official annual inflation (Spain: 120 months, sd 0.68 pts). It is damped by e^(−1/12), capped at −5/+10 pts, and applied only to inflation-exposed spending. Fixed contracts, one-time items and loan interest are not re-priced.
+  6. **Not perturbed:** fixed recurring payments and salary. Variable recurring payments move only with the inflation path.
+- **Outputs:** monthly quantiles for income, expenses, savings, net cash flow, accumulated savings and balance (nominal and real); P(negative cash flow) per month and over the horizon; P(below the minimum balance), which needs a balance and a minimum in settings; P(accumulated savings < 0) at the horizon.
+- **Quality:** CALIBRATED with ≥ 12 aligned error months; INDICATIVE with 3–11, plus a warning; INSUFFICIENT below 3, where no ranges or probabilities are reported.
+- **Coverage check** (`intervalCoverage`): for each month t, 80% and 90% intervals are built from earlier errors only and tested on month t. It is reported only with ≥ 6 test months. Observed coverage under 75% at 90% raises `INTERVALS_UNDERCOVER`.
+- **Scenario vs statistical uncertainty:** the response carries the optimistic and pessimistic deterministic lines separately from the simulated bands, and the UI labels them separately.
+
+**Goals** (`core/goals/goals.ts`):
+- **Allocation.** `fundMonth` adds each month's net cash flow to a free pool. A deficit the pool cannot cover is taken back from goals, lowest priority first. A positive pool goes first to FIXED contributions in priority order, then to SURPLUS goals in priority order, each capped at what the goal still needs. Allocated plus free always equals cumulative net cash flow plus the starting allocations, so the same money is never counted twice (test 35).
+- **Inflation-adjusted targets** are in today's money × projected personal price level (× the path's inflation multiplier in simulations).
+- **Deterministic analysis:** status (REACHED, ON_TRACK, SHORTFALL, NO_TARGET_DATE, BEYOND_HORIZON, PAST_DUE), target at date, inflation effect, remaining, required monthly, planned monthly, expected completion, projected at target, shortfall.
+- **Simulation:** probability = share of paths fully funded *at* the target month (test 28), probability within the horizon, first-funded month percentiles and allocated-at-target percentiles.
+- **Predictions** (`GoalPredictionsService`): all active goals in a currency are predicted together, because they share surplus. The horizon is the smallest allowed one reaching every target date (12–60). Predictions add optimistic and pessimistic effects plus suggestions (extra monthly saving, a cut to the largest variable category when ≤ 50%, or a later date).
+
+**Persistence:**
+- `forecast_simulations`: one row per run + `settingsKey` (seed, count, minimum).
+- `financial_goals`
+- `financial_goal_predictions`: per goal, run and `goalsKey` (all active goals + seed + count).
+
+Stored results are reused for identical inputs. Each version constant (`SIMULATION_VERSION`, `GOAL_PREDICTION_VERSION`) invalidates stored rows when the method changes.
+
+**API:**
+- `POST /forecast/simulate` with `{currency, horizon?, scenario?, simulations?, seed?}`
+- `GET`/`POST /financial-goals`
+- `GET /financial-goals/predictions?currency=`
+- `GET`/`PATCH`/`DELETE /financial-goals/:id`
+- `GET /financial-goals/:id/prediction`
+
+Settings gain an optional per-currency `minimum` balance, stored inside `startingBalances`.
+
+**Performance:**
+- Inflation observations are cached in memory per (dataset, country), keyed by the sync state's last success and count, so another instance's sync invalidates them. This cut the 4.8 s observation read from every forecast request; reusing a stored run now takes 2–6 s of database round trips.
+- 10,000 simulations over 12 months take about 140 ms.
+
+**Web:**
+- **Overview:** a risk section (four probability tiles, a quality note, the coverage check, the first-month range) and 80% and 90% shaded bands plus the median on the accumulated-savings chart, alongside the scenario lines and goal target lines.
+- **Goals tab:** list, progress bar, status, probability, expected and simulated completion, required vs planned monthly saving, shortfall, inflation and scenario effects, suggestions, plus a create/edit form, pause, resume, achieved and delete.
+- **Settings:** minimum balance.
+
+**Real data (in memory; tables not yet migrated):**
+- 5 and 8 aligned error months, so INDICATIVE.
+- Accumulated 12-month savings: user 1 has a point forecast of −€10.1k against a simulated median of −€9.0k, mean −€13.5k and P10–P90 of −€35.9k to +€6.4k; user 2 has −€11.5k against a median of −€13.2k. The mean is below the point forecast because spending cannot go below zero.
+- Hypothetical goals (€3,000 by Sep, €1,500 by Dec) reach 5–18%, consistent with negative expected savings.
+- Before centring, the simulated mean was −€58k (double-counted spikes). Before deficits drew down goals, goal probabilities were 100%. Both are fixed and covered by tests.
 
 ## 5. Database migrations
 
@@ -309,10 +365,10 @@ Horizons are {1, 3, 6, 12, 24, 36, 60}. Months carry an uncertainty label: LOW �
 |---|---|---|---|
 | `20261202T1234_inflation` | 1–2 | `forecast_settings`, `transaction_classification_overrides`, `inflation_observations`, `inflation_sync_state`, `inflation_category_mappings` | applied |
 | `20261202T1253_recurring_patterns` | 3 | `recurring_patterns` (unique user+key) | applied |
+| `20261202T1322_forecast_runs` | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | applied |
+| `20261202T1601_goals_simulations` | 5 | `forecast_simulations`, `financial_goals`, `financial_goal_predictions` (FKs cascade from runs and goals) | planned `--from 20261202T1322_forecast_runs` and checked; **not yet applied** |
 
 The Phase 1 migration `20261202T1220_forecast_foundation` was removed (commit a28885a). It was never applied, and the inflation migration had already been planned from the database ref with the same parent and the same tables. Later migrations are planned with `--from <latest migration>`.
-| `20261202T1322_forecast_runs` | 4 | `forecast_runs`, `forecast_monthly_values`, `forecast_category_values`, `forecast_model_evaluations`, `forecast_scenarios` | planned (`--from` latest) and checked; **not yet applied** |
-| goals | 5 | `financial_goals` | pending |
 
 All migrations are additive. No existing table or column is changed.
 
@@ -430,11 +486,19 @@ All migrations are additive. No existing table or column is changed.
 - [x] Forecast persistence with fingerprint, versioning, statuses and failure fallback (tests 24, 31; repository logic unit-tested)
 - [x] REST API: settings, history, latest, generate, runs, scenarios, compare, run detail, accuracy, explanations; user-scoped (test 30)
 - [x] Forecasting dashboard: overview, categories, inflation, recurring, scenarios, settings; empty, error and stale states
-- [ ] Apply `20261202T1322_forecast_runs` and verify persistence on real data
+- [x] Apply `20261202T1322_forecast_runs` and verify persistence on real data (reuse, accuracy, explanations, isolation)
 - [ ] Signed-in browser check of `/forecasting`
 
 ### Phase 5: Probabilistic forecasting and goals
-- [ ] Monte Carlo, intervals, goals and probabilities
+- [x] Seeded Monte Carlo with aligned, centred, circular block-bootstrapped out-of-sample errors and inflation paths
+- [x] P5–P95 quantiles, risk probabilities, quality levels, historical interval coverage check
+- [x] Goals: CRUD, priority/fixed funding with deficit draw-down, inflation-adjusted targets, deterministic analysis, probabilities, completion distribution, scenario effects, suggestions
+- [x] Persistence (simulations, goals, predictions) with reuse; `POST /forecast/simulate`, `/financial-goals` endpoints
+- [x] Web: risk section, prediction bands, goals tab, minimum balance setting
+- [x] Tests 25–28 and 35, plus no-double-counting, funding invariants and isolation (488 API tests pass; only the 4 pre-existing parser suites fail)
+- [x] Inflation observation cache (prepare 4.8 s → database round trips only)
+- [ ] Apply `20261202T1601_goals_simulations` and verify on real data
+- [ ] Signed-in browser check of the risk section and goals tab
 
 ### Phase 6: Documentation and advanced models
 - [ ] FORECASTING_MATH.md, FORECASTING_USAGE.md, final report

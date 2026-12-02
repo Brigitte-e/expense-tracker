@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ForecastDataService } from './forecast-data.service';
-import type { ResolvedForecastSettings } from './forecast-settings';
+import type { ResolvedForecastSettings, StartingBalance } from './forecast-settings';
 
 export interface SettingsUpdate {
   timezone?: string;
@@ -9,7 +9,7 @@ export interface SettingsUpdate {
   defaultHorizon?: number;
   manualInflation?: Record<string, number>;
   /** Per currency; null removes a balance. */
-  startingBalances?: Record<string, { amount: string; asOf: string } | null>;
+  startingBalances?: Record<string, StartingBalance | null>;
   simulations?: number;
 }
 
@@ -27,7 +27,7 @@ export class ForecastSettingsService {
 
   async update(userId: string, update: SettingsUpdate): Promise<ResolvedForecastSettings> {
     const current = await this.data.loadSettings(userId);
-    const balances: Record<string, { amount: string; asOf: string }> = { ...current.startingBalances };
+    const balances: Record<string, StartingBalance> = { ...current.startingBalances };
     for (const [currency, balance] of Object.entries(update.startingBalances ?? {})) {
       if (balance === null) delete balances[currency];
       else balances[currency] = balance;

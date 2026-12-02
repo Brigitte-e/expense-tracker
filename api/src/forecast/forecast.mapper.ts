@@ -1,5 +1,9 @@
 import { minorToCents, parseMinor, roundRate } from '../forecasting/core/money';
 import type { CategoryMonthForecast, MonthForecast } from '../forecasting/core/projection/engine';
+
+/** The part of a month forecast that is stored (simulation inputs are not). */
+type StoredCategoryMonth = Omit<CategoryMonthForecast, 'priceFactor'>;
+type StoredMonth = Omit<MonthForecast, 'incomeLoss' | 'categories'> & { categories: StoredCategoryMonth[] };
 import type { ScenarioComparison } from '../forecasting/core/scenario/scenario';
 import type { ResolvedForecastSettings } from '../forecasting/forecast-settings';
 import type { ScenarioForecast } from './forecast-engine.service';
@@ -29,7 +33,7 @@ export function uncertaintyFor(step: number): string {
   return 'VERY_HIGH';
 }
 
-function monthDto(month: MonthForecast): ForecastMonthDto {
+function monthDto(month: StoredMonth): ForecastMonthDto {
   return {
     month: month.month,
     step: month.step,
@@ -71,7 +75,7 @@ function monthDto(month: MonthForecast): ForecastMonthDto {
 }
 
 /** Headline numbers derived from the months (12 months or the horizon). */
-export function summarize(months: readonly MonthForecast[], summary: RunSummary): ForecastSummaryDto {
+export function summarize(months: readonly StoredMonth[], summary: RunSummary): ForecastSummaryDto {
   const first = months[0];
   const year = months.slice(0, 12);
   const savings = year.reduce((sum, month) => sum + month.savingsMinor, 0);
@@ -118,7 +122,7 @@ interface RunMeta {
   completedAt: string | null;
 }
 
-function runDto(meta: RunMeta, months: MonthForecast[], summary: RunSummary): ForecastRunDto {
+function runDto(meta: RunMeta, months: StoredMonth[], summary: RunSummary): ForecastRunDto {
   const warnings = [...summary.warnings];
   if (meta.refreshError) {
     warnings.unshift({
@@ -250,8 +254,8 @@ const EMPTY_SUMMARY = (run: StoredRun): RunSummary => ({
 });
 
 /** Stored rows back to engine-shaped months (exact, from decimal strings). */
-export function monthsFromRows(rows: readonly MonthRow[], categoryRows: readonly CategoryRow[]): MonthForecast[] {
-  const byMonth = new Map<string, CategoryMonthForecast[]>();
+export function monthsFromRows(rows: readonly MonthRow[], categoryRows: readonly CategoryRow[]): StoredMonth[] {
+  const byMonth = new Map<string, StoredCategoryMonth[]>();
   for (const row of categoryRows) {
     byMonth.set(row.month, [
       ...(byMonth.get(row.month) ?? []),
@@ -434,7 +438,11 @@ export function settingsDto(settings: ResolvedForecastSettings): ForecastSetting
     startingBalances: Object.fromEntries(
       Object.entries(settings.startingBalances).map(([currency, balance]) => [
         currency,
-        { amount: Number(balance.amount).toFixed(2), asOf: balance.asOf },
+        {
+          amount: Number(balance.amount).toFixed(2),
+          asOf: balance.asOf,
+          ...(balance.minimum === undefined ? {} : { minimum: Number(balance.minimum).toFixed(2) }),
+        },
       ]),
     ),
     simulations: settings.simulations,

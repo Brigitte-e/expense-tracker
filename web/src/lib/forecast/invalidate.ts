@@ -12,7 +12,12 @@ import {
   getInflationControllerPersonalQueryKey,
   getInflationControllerRealSpendingQueryKey,
 } from '@/lib/api/generated/endpoints/inflation/inflation';
+import {
+  getGoalsControllerListQueryKey,
+  getGoalsControllerPredictAllQueryKey,
+} from '@/lib/api/generated/endpoints/goals/goals';
 import { getRecurringControllerListQueryKey } from '@/lib/api/generated/endpoints/recurring/recurring';
+import { SIMULATION_QUERY_KEY } from './simulation';
 
 /**
  * Refetches forecasts and their inputs. The API notices changed inputs by
@@ -31,6 +36,9 @@ export function invalidateForecastData(queryClient: QueryClient) {
     getInflationControllerPersonalQueryKey(),
     getInflationControllerRealSpendingQueryKey(),
     getRecurringControllerListQueryKey(),
+    getGoalsControllerListQueryKey(),
+    getGoalsControllerPredictAllQueryKey(),
+    SIMULATION_QUERY_KEY,
   ]) {
     void queryClient.invalidateQueries({ queryKey });
   }

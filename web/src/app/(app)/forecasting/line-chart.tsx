@@ -15,9 +15,21 @@ export type ChartSeries = {
   dashed?: boolean;
 };
 
+/** A shaded range between two values per month (e.g. P10–P90). */
+export type ChartBand = {
+  key: string;
+  label: string;
+  color: string;
+  low: (number | null)[];
+  high: (number | null)[];
+  /** Fill opacity; wider ranges should be lighter. */
+  opacity?: number;
+};
+
 type LineChartProps = {
   months: string[];
   series: ChartSeries[];
+  bands?: ChartBand[];
   /** Index of the first forecast month; draws the history/forecast boundary. */
   boundary?: number;
   format: (value: number) => string;
@@ -29,9 +41,12 @@ const WIDTH = 1000;
 const HEIGHT = 240;
 
 /** A month-by-month line chart in plain SVG, sharing the dashboard's axes. */
-export function LineChart({ months, series, boundary, format, label }: LineChartProps) {
+export function LineChart({ months, series, bands = [], boundary, format, label }: LineChartProps) {
   const [active, setActive] = useState<number>();
-  const values = series.flatMap((row) => row.values.filter((value): value is number => value !== null));
+  const values = [
+    ...series.flatMap((row) => row.values),
+    ...bands.flatMap((band) => [...band.low, ...band.high]),
+  ].filter((value): value is number => value !== null);
   if (values.length === 0) {
     return <p className="text-zinc-500">No data to chart.</p>;
   }
@@ -54,6 +69,26 @@ export function LineChart({ months, series, boundary, format, label }: LineChart
     });
     if (current) segments.push(current);
     return { ...row, d: segments.join(' ') };
+  });
+
+  // Each run of months with both bounds becomes one closed shape.
+  const areas = bands.map((band) => {
+    const shapes: string[] = [];
+    let run: number[] = [];
+    const close = () => {
+      if (run.length > 0) {
+        const top = run.map((index, i) => `${i ? 'L' : 'M'}${x(index).toFixed(1)},${y(band.high[index]!).toFixed(1)}`);
+        const bottom = [...run].reverse().map((index) => `L${x(index).toFixed(1)},${y(band.low[index]!).toFixed(1)}`);
+        shapes.push(`${top.join('')}${bottom.join('')}Z`);
+      }
+      run = [];
+    };
+    months.forEach((_, index) => {
+      if (band.low[index] === null || band.high[index] === null) close();
+      else run.push(index);
+    });
+    close();
+    return { ...band, d: shapes.join(' ') };
   });
 
   return (
@@ -89,6 +124,9 @@ export function LineChart({ months, series, boundary, format, label }: LineChart
           preserveAspectRatio="none"
           className="absolute inset-y-0 right-0 left-12 h-full w-[calc(100%-3rem)] overflow-visible"
         >
+          {areas.map((band) => (
+            <path key={band.key} d={band.d} fill={band.color} fillOpacity={band.opacity ?? 0.15} stroke="none" />
+          ))}
           {paths.map((row) => (
             <path
               key={row.key}
@@ -142,6 +180,15 @@ export function LineChart({ months, series, boundary, format, label }: LineChart
                         </dd>
                       </div>
                     ))}
+                    {bands.map((band) => (
+                      <div key={band.key} className="contents">
+                        <dt className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                          <span className="size-2 rounded-sm" style={{ background: band.color, opacity: 0.5 }} />
+                          {band.label}
+                        </dt>
+                        <dd className="text-right tabular-nums">{rangeText(band, index, format)}</dd>
+                      </div>
+                    ))}
                   </dl>
                 </div>
               )}
@@ -150,14 +197,34 @@ export function LineChart({ months, series, boundary, format, label }: LineChart
         </ul>
       </div>
       <MonthAxis months={months} />
-      <Legend series={series} />
+      <Legend series={series} bands={bands} />
     </div>
   );
 }
 
-export function Legend({ series }: { series: Pick<ChartSeries, 'key' | 'label' | 'color' | 'dashed'>[] }) {
+function rangeText(band: ChartBand, index: number, format: (value: number) => string): string {
+  const low = band.low[index];
+  const high = band.high[index];
+  return low === null || high === null ? '—' : `${format(low)} – ${format(high)}`;
+}
+
+export function Legend({
+  series,
+  bands = [],
+}: {
+  series: Pick<ChartSeries, 'key' | 'label' | 'color' | 'dashed'>[];
+  bands?: Pick<ChartBand, 'key' | 'label' | 'color' | 'opacity'>[];
+}) {
   return (
     <ul className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+      {bands.map((band) => (
+        <li key={band.key} className="flex items-center gap-1.5">
+          <svg aria-hidden width="18" height="10">
+            <rect width="18" height="10" rx="2" fill={band.color} fillOpacity={Math.min(1, (band.opacity ?? 0.15) * 2)} />
+          </svg>
+          {band.label}
+        </li>
+      ))}
       {series.map((row) => (
         <li key={row.key} className="flex items-center gap-1.5">
           <svg aria-hidden width="18" height="6">
@@ -174,6 +241,7 @@ export function Legend({ series }: { series: Pick<ChartSeries, 'key' | 'label' |
 export function ChartTable({
   months,
   series,
+  bands = [],
   boundary,
   format,
   caption,
@@ -190,6 +258,9 @@ export function ChartTable({
               {series.map((row) => (
                 <th key={row.key} scope="col" className="py-2 pr-4 text-right font-medium">{row.label}</th>
               ))}
+              {bands.map((band) => (
+                <th key={band.key} scope="col" className="py-2 pr-4 text-right font-medium">{band.label}</th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -202,6 +273,11 @@ export function ChartTable({
                 {series.map((row) => (
                   <td key={row.key} className="py-2 pr-4 text-right">
                     {row.values[index] === null ? '—' : format(row.values[index]!)}
+                  </td>
+                ))}
+                {bands.map((band) => (
+                  <td key={band.key} className="py-2 pr-4 text-right whitespace-nowrap">
+                    {rangeText(band, index, format)}
                   </td>
                 ))}
               </tr>

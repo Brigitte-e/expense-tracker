@@ -4,6 +4,7 @@ export * from './auth/auth.zod';
 export * from './categories/categories.zod';
 export * from './category-rules/category-rules.zod';
 export * from './forecast/forecast.zod';
+export * from './goals/goals.zod';
 export * from './imports/imports.zod';
 export * from './inflation/inflation.zod';
 export * from './recurring/recurring.zod';

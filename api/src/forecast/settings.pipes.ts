@@ -66,7 +66,19 @@ export class ParseSettingsUpdatePipe implements PipeTransform<unknown, SettingsU
         if (typeof balance.asOf !== 'string' || !DAY.test(balance.asOf) || Number.isNaN(Date.parse(balance.asOf))) {
           throw new BadRequestException('balance asOf must be a date in YYYY-MM-DD format');
         }
-        result.startingBalances[currency] = { amount: Number(amount).toFixed(4), asOf: balance.asOf };
+        let minimum: string | undefined;
+        if (balance.minimum !== undefined && balance.minimum !== null) {
+          const value = typeof balance.minimum === 'number' ? String(balance.minimum) : balance.minimum;
+          if (typeof value !== 'string' || !SIGNED_AMOUNT.test(value)) {
+            throw new BadRequestException('balance minimum must be a decimal amount');
+          }
+          minimum = Number(value).toFixed(4);
+        }
+        result.startingBalances[currency] = {
+          amount: Number(amount).toFixed(4),
+          asOf: balance.asOf,
+          ...(minimum === undefined ? {} : { minimum }),
+        };
       }
     }
     if (input.simulations !== undefined) {

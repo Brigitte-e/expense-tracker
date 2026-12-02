@@ -148,6 +148,12 @@ export interface Selection {
   fallback: boolean;
   /** True when the series has many zero months (see isIntermittent). */
   intermittent: boolean;
+  /**
+   * Out-of-sample one-month-ahead errors of the selected model (actual −
+   * predicted), by the index of the month predicted. Empty when the model
+   * could not be validated. Used to resample uncertainty (Monte Carlo).
+   */
+  residuals: { index: number; error: number }[];
 }
 
 /**
@@ -183,8 +189,10 @@ export function selectModel(
     candidates = reduced;
   }
   const firstOrigin = originFor(candidates);
+  const pointsById = new Map<string, ValidationPoint[]>();
   const evaluations: ModelEvaluation[] = candidates.map((model) => {
     const points = rollingOrigin(values, model, { firstOrigin, clampAtZero: options.clampAtZero });
+    pointsById.set(model.id, points);
     const points3 =
       values.length - firstOrigin >= 6
         ? rollingOrigin(values, model, { firstOrigin, horizon: 3, clampAtZero: options.clampAtZero })
@@ -199,6 +207,8 @@ export function selectModel(
   });
 
   const intermittent = isIntermittent(values, rules);
+  const residualsOf = (modelId: string) =>
+    (pointsById.get(modelId) ?? []).map((point) => ({ index: point.origin, error: point.actual - point.predicted }));
   const selectable = (modelId: string) => {
     if (!intermittent) return true;
     const family = candidates.find((model) => model.id === modelId)?.family;
@@ -230,6 +240,7 @@ export function selectModel(
       reason: `Only ${values.length} complete month(s): too few to validate models, so the mean of the last ${Math.min(12, values.length)} month(s) is used.`,
       fallback: true,
       intermittent,
+      residuals: residualsOf('mean'),
     };
   }
 
@@ -264,5 +275,6 @@ export function selectModel(
     reason,
     fallback: false,
     intermittent,
+    residuals: residualsOf(selected.modelId),
   };
 }

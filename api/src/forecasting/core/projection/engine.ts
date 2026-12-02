@@ -102,6 +102,8 @@ export interface CategoryMonthForecast {
   trendImpactMinor: Minor;
   /** Assumed annual category inflation this month (null when none applies). */
   annualInflationRate: number | null;
+  /** Projected price relative to the reference month (1 when no index applies). */
+  priceFactor: number;
 }
 
 export interface MonthForecast {
@@ -112,6 +114,8 @@ export interface MonthForecast {
   fixedIncomeMinor: Minor;
   variableIncomeMinor: Minor;
   oneTimeIncomeMinor: Minor;
+  /** True when a scenario removes salary and other variable income this month. */
+  incomeLoss: boolean;
   expensesMinor: Minor;
   fixedExpensesMinor: Minor;
   variableExpensesMinor: Minor;
@@ -171,6 +175,17 @@ export interface IncomeModelSummary {
   explanation: string;
 }
 
+/**
+ * Out-of-sample one-month-ahead errors (actual − predicted) of the selected
+ * models, by training month. Expense errors are at reference prices. Null
+ * where a month was not validated; series without a model have no entry.
+ */
+export interface ResidualHistory {
+  months: MonthKey[];
+  income: (number | null)[] | null;
+  categories: Record<string, (number | null)[]>;
+}
+
 export interface ForecastResult {
   version: string;
   currency: string;
@@ -188,8 +203,15 @@ export interface ForecastResult {
   categories: CategoryModelSummary[];
   income: IncomeModelSummary;
   modeledPatterns: string[];
+  residuals: ResidualHistory;
   assumptions: string[];
   warnings: Warning[];
+}
+
+function residualRow(length: number, residuals: readonly { index: number; error: number }[]): (number | null)[] {
+  const row: (number | null)[] = Array.from({ length }, () => null);
+  for (const { index, error } of residuals) row[index] = error;
+  return row;
 }
 
 type Matrix = Map<string, Map<MonthKey, number>>;
@@ -308,6 +330,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
 
   const summaries: CategoryModelSummary[] = [];
   const variableReal = new Map<string, number[]>();
+  const residuals: ResidualHistory = { months: window, income: null, categories: {} };
   for (const category of [...categories].sort()) {
     const row = residualExpenses.get(category);
     const values = window.map((month) => realValue(category, month, row?.get(month) ?? 0));
@@ -343,6 +366,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
     if (values.some((value) => value !== 0)) {
       const selection = selectModel(values, maxStep, { clampAtZero: true });
       variableReal.set(category, steps.map((step) => selection.forecast[Math.max(step, 1) - 1] ?? 0));
+      residuals.categories[category] = residualRow(values.length, selection.residuals);
       summary = {
         ...summary,
         modelId: selection.model.id,
@@ -380,6 +404,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
   if (incomeValues.some((value) => value !== 0)) {
     const selection = selectModel(incomeValues, maxStep, { clampAtZero: true });
     incomeForecast = steps.map((step) => selection.forecast[Math.max(step, 1) - 1] ?? 0);
+    residuals.income = residualRow(incomeValues.length, selection.residuals);
     incomeSummary = {
       ...incomeSummary,
       modelId: selection.model.id,
@@ -508,6 +533,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
         inflationImpactMinor: totalMinor - totalWithoutInflationMinor,
         trendImpactMinor: Math.round(trend),
         annualInflationRate: projection?.annualRateAt(month) ?? null,
+        priceFactor: projection && price && projection.referencePrice ? price / projection.referencePrice : 1,
       });
       expenses += totalMinor;
       fixedExpenses += fixedMinor;
@@ -515,7 +541,8 @@ export function buildForecast(input: EngineInput): ForecastResult {
     }
 
     const fixedIncomeMinor = Math.round(fixedIncome - taxes);
-    const variableIncomeMinor = adjustments.incomeLoss?.(month) ? 0 : Math.round(incomeForecast[index]);
+    const incomeLoss = adjustments.incomeLoss?.(month) ?? false;
+    const variableIncomeMinor = incomeLoss ? 0 : Math.round(incomeForecast[index]);
     let oneTimeIncomeMinor = 0;
     for (const item of adjustments.oneTime ?? []) {
       if (item.month !== month) continue;
@@ -541,6 +568,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
       fixedIncomeMinor,
       variableIncomeMinor,
       oneTimeIncomeMinor,
+      incomeLoss,
       expensesMinor: expenses,
       fixedExpensesMinor: fixedExpenses,
       variableExpensesMinor: expenses - fixedExpenses,
@@ -600,6 +628,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
     categories: summaries,
     income: incomeSummary,
     modeledPatterns: modeled.map((pattern) => pattern.key),
+    residuals,
     assumptions: assumptionsFor(input.scenario, config, referenceMonth, growth),
     warnings,
   };

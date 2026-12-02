@@ -4,6 +4,7 @@ export * from './auth/auth';
 export * from './categories/categories';
 export * from './category-rules/category-rules';
 export * from './forecast/forecast';
+export * from './goals/goals';
 export * from './imports/imports';
 export * from './inflation/inflation';
 export * from './recurring/recurring';

@@ -35,7 +35,7 @@ function setup(country = 'ES') {
       lastError: null,
     }),
   };
-  const repository = { observations: jest.fn().mockResolvedValue([]) };
+  const repository = { cachedObservations: jest.fn().mockResolvedValue([]) };
   const mappings = { list: jest.fn().mockResolvedValue([]) };
   const service = new InflationNormalizationService(
     data as unknown as ForecastDataService,

@@ -95,7 +95,11 @@ export class InflationController {
   ): Promise<InflationHistoryDto> {
     const resolved = country ?? (await this.data.loadSettings(user.id)).inflationCountry;
     const status = await this.sync.ensureFresh(resolved);
-    const observations = await this.repository.observations(this.sync.dataset, resolved);
+    const observations = await this.repository.cachedObservations(
+      this.sync.dataset,
+      resolved,
+      `${status.lastSuccessAt ?? ''}|${status.observationCount}`,
+    );
     return toHistoryDto({ country: resolved, status, observations, codes, from });
   }
 

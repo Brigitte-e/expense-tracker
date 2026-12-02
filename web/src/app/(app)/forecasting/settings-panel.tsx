@@ -19,6 +19,11 @@ const schema = z.object({
     .regex(/^-?\d+(\.\d{1,2})?$/, 'Enter an amount such as 2500 or 2500.50')
     .or(z.literal('')),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date'),
+  minimum: z
+    .string()
+    .trim()
+    .regex(/^-?\d+(\.\d{1,2})?$/, 'Enter an amount such as 1000')
+    .or(z.literal('')),
   inflationCountry: z
     .string()
     .trim()
@@ -49,6 +54,7 @@ function SettingsForm({ settings, currency }: { settings: ForecastSettingsDto; c
     defaultValues: {
       amount: balance?.amount ?? '',
       asOf: balance?.asOf ?? today,
+      minimum: balance?.minimum ?? '',
       inflationCountry: settings.inflationCountry,
     },
     validationLogic: revalidateLogic(),
@@ -60,7 +66,10 @@ function SettingsForm({ settings, currency }: { settings: ForecastSettingsDto; c
           inflationCountry: parsed.inflationCountry.toUpperCase(),
           ...(currency && {
             startingBalances: {
-              [currency]: parsed.amount === '' ? null : { amount: parsed.amount, asOf: parsed.asOf },
+              [currency]:
+                parsed.amount === ''
+                  ? null
+                  : { amount: parsed.amount, asOf: parsed.asOf, ...(parsed.minimum !== '' && { minimum: parsed.minimum }) },
             },
           }),
         },
@@ -98,6 +107,17 @@ function SettingsForm({ settings, currency }: { settings: ForecastSettingsDto; c
             </form.Field>
             <form.Field name="asOf">
               {(field) => <TextField field={field} label="Balance date" type="date" max={today} />}
+            </form.Field>
+            <form.Field name="minimum">
+              {(field) => (
+                <TextField
+                  field={field}
+                  label={`Minimum ${currency} balance`}
+                  hint="Optional: the risk analysis shows the chance of going below it"
+                  inputMode="decimal"
+                  autoComplete="off"
+                />
+              )}
             </form.Field>
           </>
         )}

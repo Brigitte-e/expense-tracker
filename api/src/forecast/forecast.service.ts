@@ -31,6 +31,16 @@ export interface Comparison {
   scenarioSummary: RunSummary;
 }
 
+/** A current run with the in-memory inputs and result behind it. */
+export interface ResolvedRun {
+  runId: string;
+  fingerprint: string;
+  definition: ScenarioDefinition;
+  prepared: PreparedForecast;
+  result: ScenarioForecast;
+  horizon: number;
+}
+
 type Stored = NonNullable<Awaited<ReturnType<ForecastRunsRepository['get']>>>;
 
 export function summaryOf(result: ScenarioForecast, prepared: PreparedForecast, scenario: ScenarioDefinition): RunSummary {
@@ -106,11 +116,39 @@ export class ForecastService {
     return run;
   }
 
+  /**
+   * The current run for a request plus its in-memory result, for analyses
+   * built on top of it (simulations, goals). The run is stored or reused
+   * exactly as by `generate`; the result is recomputed (it is deterministic).
+   */
+  async resolve(userId: string, request: RunRequest): Promise<ResolvedRun> {
+    const key = await this.key(userId, request);
+    const definition = await this.scenarios.definition(key.userId, key.scenarioKey);
+    const prepared = await this.engine.prepare(key.userId, key.currency);
+    const fingerprint = this.engine.fingerprint(prepared, key.horizon, definition);
+    const result = this.engine.run(prepared, key.horizon, definition);
+    const handle = await this.persist(key, definition, prepared, fingerprint, () => result);
+    if (!handle.fresh) {
+      throw new ServiceUnavailableException(`The forecast could not be computed: ${handle.refreshError ?? 'unknown error'}`);
+    }
+    return { runId: handle.runId, fingerprint, definition, prepared, result, horizon: key.horizon };
+  }
+
   private async compute(key: RunKey): Promise<RunHandle> {
     const definition = await this.scenarios.definition(key.userId, key.scenarioKey);
     const prepared = await this.engine.prepare(key.userId, key.currency);
     const fingerprint = this.engine.fingerprint(prepared, key.horizon, definition);
+    return this.persist(key, definition, prepared, fingerprint, () => this.engine.run(prepared, key.horizon, definition));
+  }
 
+  /** Reuses the run with this fingerprint, or stores a new one computed by `run`. */
+  private async persist(
+    key: RunKey,
+    definition: ScenarioDefinition,
+    prepared: PreparedForecast,
+    fingerprint: string,
+    run: () => ScenarioForecast,
+  ): Promise<RunHandle> {
     const existing = await this.runs.findByFingerprint(key, fingerprint);
     if (existing && (existing.status === 'COMPLETED' || existing.status === 'STALE')) {
       if (existing.status === 'STALE') await this.runs.setStatus(key.userId, existing.id, 'COMPLETED');
@@ -144,7 +182,7 @@ export class ForecastService {
     if (existing) await this.runs.setStatus(key.userId, runId, 'RUNNING');
 
     try {
-      const result = this.engine.run(prepared, key.horizon, definition);
+      const result = run();
       await this.runs.saveResult(key.userId, runId, result, summaryOf(result, prepared, definition));
       await this.runs.markOthersStale(key, runId);
       return { runId, fresh: true, refreshError: null };

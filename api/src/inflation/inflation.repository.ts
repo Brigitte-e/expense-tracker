@@ -88,10 +88,32 @@ function sameNumber(a: number | null, b: number | null): boolean {
 /** Stores public price statistics. No user data lives in these tables. */
 @Injectable()
 export class InflationRepository {
+  /** Observations per dataset and country, with the sync version they were read at. */
+  private readonly cache = new Map<string, { version: string; rows: Promise<PriceObservation[]> }>();
+
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Observations for one dataset and country, read once per sync version.
+   * `version` must change whenever stored observations change (the sync
+   * state's last success and count), so other instances' syncs invalidate it.
+   */
+  async cachedObservations(dataset: string, country: string, version: string): Promise<PriceObservation[]> {
+    const key = `${dataset}|${country}`;
+    const cached = this.cache.get(key);
+    if (cached?.version === version) return cached.rows;
+    const rows = this.observations(dataset, country);
+    this.cache.set(key, { version, rows });
+    rows.catch(() => {
+      if (this.cache.get(key)?.rows === rows) this.cache.delete(key);
+    });
+    return rows;
+  }
+
   async observations(dataset: string, country: string): Promise<PriceObservation[]> {
-    const rows = await this.prisma.client.orm.public.InflationObservation.where({ dataset, country }).all();
+    const rows = await this.prisma.client.orm.public.InflationObservation.where({ dataset, country })
+      .select('coicop', 'period', 'indexValue', 'indexBase', 'annualRate', 'monthlyRate', 'status', 'revision')
+      .all();
     return rows
       .map((row) => ({
         coicop: row.coicop,

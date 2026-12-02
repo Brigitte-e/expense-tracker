@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { useInflationControllerCurrencies } from '@/lib/api/generated/endpoints/inflation/inflation';
 import { LoadError } from '../dashboard/load-error';
 import { CategoriesTab } from './categories-tab';
+import { GoalsTab } from './goals-tab';
 import { InflationTab } from './inflation-tab';
 import { OverviewTab } from './overview-tab';
 import { RecurringTab } from './recurring-tab';
@@ -18,6 +19,7 @@ const TABS = [
   { id: 'inflation', label: 'Inflation' },
   { id: 'recurring', label: 'Recurring payments' },
   { id: 'scenarios', label: 'Scenarios' },
+  { id: 'goals', label: 'Goals' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -127,6 +129,7 @@ export function Forecasting() {
           {tab === 'inflation' && <InflationTab currency={currency} />}
           {tab === 'recurring' && <RecurringTab currency={currency} />}
           {tab === 'scenarios' && <ScenariosTab currency={currency} horizon={horizon} />}
+          {tab === 'goals' && <GoalsTab currency={currency} />}
         </>
       )}
 

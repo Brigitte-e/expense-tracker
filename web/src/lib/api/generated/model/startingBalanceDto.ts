@@ -9,4 +9,6 @@
 export interface StartingBalanceDto {
   amount: string;
   asOf: string;
+  /** Minimum liquid balance to keep; simulations report the risk of going below it */
+  minimum?: string;
 }

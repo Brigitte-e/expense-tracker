@@ -39,6 +39,7 @@ model User {
   recurringPatterns       RecurringPattern[]
   forecastRuns            ForecastRun[]
   forecastScenarios       ForecastScenario[]
+  financialGoals          FinancialGoal[]
 
   @@map("users")
 }
@@ -330,6 +331,8 @@ model ForecastRun {
   monthlyValues    ForecastMonthlyValue[]
   categoryValues   ForecastCategoryValue[]
   modelEvaluations ForecastModelEvaluation[]
+  simulations      ForecastSimulation[]
+  goalPredictions  FinancialGoalPrediction[]
 
   @@unique([userId, currency, scenarioKey, horizon, fingerprint], map: "forecast_runs_identity_key")
   @@index([userId, currency, scenarioKey, createdAt], map: "forecast_runs_lookup_idx")
@@ -411,4 +414,80 @@ model ForecastModelEvaluation {
 
   @@unique([runId, series, modelId])
   @@map("forecast_model_evaluations")
+}
+
+// Monte Carlo result for a run. The run's fingerprint fixes the inputs; the
+// seed, simulation count and minimum balance (settingsKey) fix the rest.
+model ForecastSimulation {
+  id             Uuid              @id @onCreate(uuid())
+  // sha256 of { seed, simulations, minimumBalance }
+  settingsKey    String
+  seed           Int
+  simulations    Int
+  // 'CALIBRATED' | 'INDICATIVE' | 'INSUFFICIENT'
+  quality        String
+  residualMonths Int
+  // Monthly percentiles, risk probabilities, coverage, warnings, assumptions.
+  result         Jsonb
+  createdAt      TimestamptzString @default(now())
+
+  runId Uuid
+  run   ForecastRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, settingsKey], map: "forecast_simulations_identity_key")
+  @@map("forecast_simulations")
+}
+
+model FinancialGoal {
+  id                  Uuid                  @id @onCreate(uuid())
+  name                String
+  // GoalType (see forecasting/core/goals/goals.ts)
+  type                String
+  currency            String
+  targetAmount        NumericString(19, 4)
+  // Already set aside for this goal.
+  allocatedAmount     NumericString(19, 4)
+  // 'YYYY-MM-DD', or null for an open-ended goal.
+  targetDate          String?
+  // Lower numbers are funded first.
+  priority            Int
+  // 'SURPLUS' | 'FIXED'
+  fundingRule         String
+  monthlyContribution NumericString(19, 4)?
+  // Target is in today's money and rises with projected personal inflation.
+  inflationAdjusted   Boolean               @default(true)
+  // 'ACTIVE' | 'PAUSED' | 'ACHIEVED' | 'ARCHIVED'
+  status              String
+  createdAt           TimestamptzString     @default(now())
+  updatedAt           TimestamptzString     @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  predictions FinancialGoalPrediction[]
+
+  @@unique([userId, name])
+  @@index([userId, currency])
+  @@map("financial_goals")
+}
+
+// A goal's predicted outcome for one forecast run. Goals share surplus, so
+// goalsKey fingerprints every active goal in the currency plus the seed.
+model FinancialGoalPrediction {
+  id                      Uuid              @id @onCreate(uuid())
+  goalsKey                String
+  // GoalStatus from the deterministic forecast
+  status                  String
+  probability             Float8?
+  expectedCompletionMonth String?
+  result                  Jsonb
+  createdAt               TimestamptzString @default(now())
+
+  goalId Uuid
+  goal   FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  runId  Uuid
+  run    ForecastRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, runId, goalsKey], map: "financial_goal_predictions_identity_key")
+  @@map("financial_goal_predictions")
 }

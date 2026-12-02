@@ -33,7 +33,8 @@ export const ForecastControllerGetSettingsResponse = zod.object({
   "manualInflation": zod.record(zod.string(), zod.number()).describe('Manual annual inflation by currency. Fraction: 0.03 means 3%.'),
   "startingBalances": zod.record(zod.string(), zod.object({
   "amount": zod.string(),
-  "asOf": zod.string()
+  "asOf": zod.string(),
+  "minimum": zod.string().optional().describe('Minimum liquid balance to keep; simulations report the risk of going below it')
 })),
   "simulations": zod.number(),
   "isDefault": zod.boolean()
@@ -51,7 +52,8 @@ export const ForecastControllerUpdateSettingsBody = zod.object({
   "manualInflation": zod.record(zod.string(), zod.number()).optional(),
   "startingBalances": zod.record(zod.string(), zod.union([zod.object({
   "amount": zod.string(),
-  "asOf": zod.string()
+  "asOf": zod.string(),
+  "minimum": zod.string().optional().describe('Minimum liquid balance to keep; simulations report the risk of going below it')
 }),zod.null()])).optional().describe('Per currency; null removes a balance.'),
   "simulations": zod.number().min(forecastControllerUpdateSettingsBodySimulationsMin).max(forecastControllerUpdateSettingsBodySimulationsMax).optional()
 })
@@ -63,7 +65,8 @@ export const ForecastControllerUpdateSettingsResponse = zod.object({
   "manualInflation": zod.record(zod.string(), zod.number()).describe('Manual annual inflation by currency. Fraction: 0.03 means 3%.'),
   "startingBalances": zod.record(zod.string(), zod.object({
   "amount": zod.string(),
-  "asOf": zod.string()
+  "asOf": zod.string(),
+  "minimum": zod.string().optional().describe('Minimum liquid balance to keep; simulations report the risk of going below it')
 })),
   "simulations": zod.number(),
   "isDefault": zod.boolean()
@@ -416,6 +419,137 @@ export const ForecastControllerCreateScenarioResponse = zod.object({
 })),
   "createdAt": zod.string(),
   "updatedAt": zod.string()
+})
+
+export const ForecastControllerSimulateBody = zod.object({
+  "currency": zod.string(),
+  "horizon": zod.number().optional(),
+  "scenario": zod.string().optional().describe('BASELINE, OPTIMISTIC, PESSIMISTIC or a saved scenario id'),
+  "simulations": zod.number().optional().describe('1,000–20,000; default from settings'),
+  "seed": zod.number().optional().describe('Seed 0–2147483647; default derived from the run fingerprint')
+})
+
+export const ForecastControllerSimulateResponse = zod.object({
+  "runId": zod.uuid(),
+  "currency": zod.string(),
+  "horizon": zod.number(),
+  "scenarioName": zod.string(),
+  "simulations": zod.number(),
+  "seed": zod.number(),
+  "blockLength": zod.number(),
+  "quality": zod.enum(['CALIBRATED', 'INDICATIVE', 'INSUFFICIENT']).describe('CALIBRATED: ≥12 months of out-of-sample errors; INDICATIVE: fewer; INSUFFICIENT: no ranges'),
+  "residualMonths": zod.number(),
+  "startingBalance": zod.number().nullable(),
+  "minimumBalance": zod.number().nullable(),
+  "months": zod.array(zod.object({
+  "month": zod.string(),
+  "income": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}),
+  "expenses": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}),
+  "savings": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}).describe('Income − expenses'),
+  "netCashFlow": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}).describe('Savings plus loan, investment and other cash flows'),
+  "accumulatedSavings": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}).describe('Savings accumulated from the first forecast month'),
+  "liquidBalance": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}).nullable(),
+  "realLiquidBalance": zod.object({
+  "p5": zod.number(),
+  "p10": zod.number(),
+  "p25": zod.number(),
+  "p50": zod.number(),
+  "p75": zod.number(),
+  "p90": zod.number(),
+  "p95": zod.number(),
+  "mean": zod.number().describe('Mean across simulations (expected value)')
+}).nullable().describe('Balance in today’s money'),
+  "probabilityNegativeCashFlow": zod.number(),
+  "probabilityBelowMinimum": zod.number().nullable()
+})),
+  "pointForecast": zod.array(zod.object({
+  "month": zod.string(),
+  "savings": zod.number(),
+  "accumulatedSavings": zod.number(),
+  "liquidBalance": zod.number().nullable()
+})).describe('The deterministic forecast the simulation varies around'),
+  "scenarios": zod.object({
+  "optimistic": zod.array(zod.object({
+  "month": zod.string(),
+  "accumulatedSavings": zod.number(),
+  "liquidBalance": zod.number().nullable()
+})),
+  "pessimistic": zod.array(zod.object({
+  "month": zod.string(),
+  "accumulatedSavings": zod.number(),
+  "liquidBalance": zod.number().nullable()
+}))
+}).describe('Deterministic inflation scenarios: scenario-based, not statistical, uncertainty'),
+  "risk": zod.object({
+  "anyNegativeCashFlow": zod.number().nullable().describe('At least one month of negative net cash flow'),
+  "anyBelowMinimum": zod.number().nullable().describe('Balance below the minimum in at least one month'),
+  "negativeAccumulatedSavingsAtEnd": zod.number().nullable().describe('Accumulated savings below zero at the horizon')
+}),
+  "coverage": zod.array(zod.object({
+  "nominal": zod.number(),
+  "observed": zod.number().describe('Share of past months whose actual result fell inside the range'),
+  "count": zod.number()
+})).nullable().describe('Historical out-of-sample check of the range method'),
+  "warnings": zod.array(zod.object({
+  "code": zod.string(),
+  "message": zod.string(),
+  "months": zod.array(zod.string()).optional().describe('YYYY-MM months concerned')
+})),
+  "assumptions": zod.array(zod.string())
 })
 
 export const ForecastControllerCompareBody = zod.object({

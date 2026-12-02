@@ -20,6 +20,8 @@ import { minorToCents, roundRate } from '../forecasting/core/money';
 import { ParseOptionalCurrencyPipe } from '../statistics/parse-currency.pipe';
 import { ParseRequiredCurrencyPipe } from '../inflation/inflation.pipes';
 import { ForecastScenariosService } from './forecast-scenarios.service';
+import { ForecastSimulationService } from './forecast-simulation.service';
+import { ParseSimulateBodyPipe, SimulateBody, SimulationDto, simulationDto } from './simulation.dto';
 import {
   CompareBody,
   ExplanationDto,
@@ -82,6 +84,7 @@ export class ForecastController {
     private readonly scenarios: ForecastScenariosService,
     private readonly settings: ForecastSettingsService,
     private readonly data: ForecastDataService,
+    private readonly simulations: ForecastSimulationService,
   ) {}
 
   /** Actual monthly history with the forecast's definitions (transfers excluded, refunds netted). */
@@ -195,6 +198,21 @@ export class ForecastController {
     @Body(new ParseScenarioPipe()) body: ScenarioBody,
   ): Promise<ScenarioDto> {
     return scenarioDto(await this.scenarios.create(user.id, body as unknown as ScenarioInput));
+  }
+
+  /**
+   * Monte Carlo ranges around the forecast: monthly P5–P95, probabilities of
+   * negative cash flow and of falling below the minimum balance. Reproducible:
+   * the same inputs and seed return the same (stored) result.
+   */
+  @Post('simulate')
+  @HttpCode(200)
+  @ApiOkResponse({ type: SimulationDto })
+  async simulate(
+    @CurrentUser() user: AuthUser,
+    @Body(ParseSimulateBodyPipe) body: SimulateBody,
+  ): Promise<SimulationDto> {
+    return simulationDto(await this.simulations.simulate(user.id, body));
   }
 
   /** Baseline vs a saved or unsaved scenario. Nothing is stored. */

@@ -157,7 +157,13 @@ export class InflationNormalizationService {
     const manualAnnualRate = settings.manualInflation[upper] ?? null;
 
     const official: InflationStatus = await this.sync.ensureFresh(country, now);
-    const store = new PriceIndexStore(await this.repository.observations(this.sync.dataset, country));
+    const store = new PriceIndexStore(
+      await this.repository.cachedObservations(
+        this.sync.dataset,
+        country,
+        `${official.lastSuccessAt ?? ''}|${official.observationCount}`,
+      ),
+    );
     for (const message of store.warnings) warnings.push({ code: 'INDEX_BASE_MIXED', message });
     if (official.observationCount === 0) {
       warnings.push({

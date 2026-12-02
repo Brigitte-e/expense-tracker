@@ -13,6 +13,9 @@ export class StartingBalanceDto {
 
   @ApiProperty({ type: String, example: '2026-12-01' })
   asOf: string;
+
+  @ApiPropertyOptional({ type: String, example: '1000.00', description: 'Minimum liquid balance to keep; simulations report the risk of going below it' })
+  minimum?: string;
 }
 
 export class ForecastSettingsDto {
