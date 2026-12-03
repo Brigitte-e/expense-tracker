@@ -162,7 +162,7 @@ export function LineChart({ months, series, bands = [], boundary, format, label 
             >
               {active === index && (
                 <div
-                  className={`pointer-events-none absolute top-0 z-10 w-60 rounded-md border border-zinc-200 bg-background p-3 text-sm shadow-md dark:border-zinc-700 ${TOOLTIP_ALIGN[tooltipAlign(index, months.length)]}`}
+                  className={`pointer-events-none absolute top-0 z-10 w-max min-w-60 rounded-md border border-zinc-200 bg-background p-3 text-sm shadow-md dark:border-zinc-700 ${TOOLTIP_ALIGN[tooltipAlign(index, months.length)]}`}
                 >
                   <p className="mb-2 font-medium">
                     {formatMonth(month)}
@@ -171,22 +171,22 @@ export function LineChart({ months, series, bands = [], boundary, format, label 
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                     {series.map((row) => (
                       <div key={row.key} className="contents">
-                        <dt className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                        <dt className="flex items-center gap-1.5 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
                           <span className="size-2 rounded-sm" style={{ background: row.color }} />
                           {row.label}
                         </dt>
-                        <dd className="text-right tabular-nums">
+                        <dd className="text-right whitespace-nowrap tabular-nums">
                           {row.values[index] === null ? '—' : format(row.values[index]!)}
                         </dd>
                       </div>
                     ))}
                     {bands.map((band) => (
                       <div key={band.key} className="contents">
-                        <dt className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                        <dt className="flex items-center gap-1.5 whitespace-nowrap text-zinc-600 dark:text-zinc-400">
                           <span className="size-2 rounded-sm" style={{ background: band.color, opacity: 0.5 }} />
                           {band.label}
                         </dt>
-                        <dd className="text-right tabular-nums">{rangeText(band, index, format)}</dd>
+                        <dd className="text-right whitespace-nowrap tabular-nums">{rangeText(band, index, format)}</dd>
                       </div>
                     ))}
                   </dl>

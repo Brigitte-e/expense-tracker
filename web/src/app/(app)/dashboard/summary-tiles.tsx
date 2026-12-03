@@ -1,19 +1,35 @@
 'use client';
 
 import { keepPreviousData } from '@tanstack/react-query';
-import { useStatisticsControllerSummary } from '@/lib/api/generated/endpoints/statistics/statistics';
+import { useStatisticsControllerMonthly } from '@/lib/api/generated/endpoints/statistics/statistics';
+import type { MonthlyStatisticDto } from '@/lib/api/generated/model';
 import { formatMoney, formatSignedMoney } from '@/lib/statistics/format';
 import { LoadError } from './load-error';
+import { type MonthRange, inRange } from './period';
 
-export function SummaryTiles({ currency }: { currency: string }) {
-  const { data, error, refetch, isFetching, isPlaceholderData } =
-    useStatisticsControllerSummary(
-      { currency },
-      // Keep the old totals on screen while another currency loads.
-      { query: { placeholderData: keepPreviousData } },
-    );
+/** Totals for the page's period, added up from the monthly totals. */
+export function SummaryTiles({
+  currency,
+  period,
+}: {
+  currency: string;
+  /** The months to add up, from the page's period picker. */
+  period: MonthRange | undefined;
+}) {
+  // The same query as MonthlyChart's, so it's fetched once.
+  const {
+    data: rows,
+    error,
+    refetch,
+    isFetching,
+    isPlaceholderData,
+  } = useStatisticsControllerMonthly(
+    { currency },
+    // Keep the old totals on screen while another currency loads.
+    { query: { placeholderData: keepPreviousData } },
+  );
 
-  if (!data) {
+  if (!rows) {
     // A 401 is redirecting to sign-in (see providers.tsx).
     if (error && error.status !== 401) {
       return (
@@ -28,6 +44,7 @@ export function SummaryTiles({ currency }: { currency: string }) {
     return <p className="text-zinc-500">Loading totals…</p>;
   }
 
+  const data = totals(rows, period);
   // The placeholder is in the previous currency.
   const shown = isPlaceholderData ? undefined : currency;
 
@@ -56,4 +73,21 @@ function Tile({ label, value }: { label: string; value: string | undefined }) {
       <dd className="text-2xl font-semibold tabular-nums">{value ?? '…'}</dd>
     </div>
   );
+}
+
+function totals(rows: MonthlyStatisticDto[], period: MonthRange | undefined) {
+  let income = 0;
+  let expenses = 0;
+  for (const row of rows) {
+    if (!inRange(row.month, period)) continue;
+    income += row.income;
+    expenses += row.expenses;
+  }
+  // Sums of cents drift in floating point; round back to cents.
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  return {
+    income: cents(income),
+    expenses: cents(expenses),
+    balance: cents(income - expenses),
+  };
 }

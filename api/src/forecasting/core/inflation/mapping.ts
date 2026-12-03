@@ -51,6 +51,8 @@ export const DEFAULT_CATEGORY_MAPPINGS: Record<string, { coicop: string | null; 
   INSURANCE: { coicop: 'CP121', excluded: false },
   CLOTHING: { coicop: 'CP03', excluded: false },
   TRAVEL: { coicop: 'CP11', excluded: false },
+  // Taxes aren't consumer prices, so inflation doesn't apply to them.
+  TAXES: { coicop: null, excluded: true },
   SALARY: { coicop: null, excluded: true },
   TRANSFER: { coicop: null, excluded: true },
   OTHER: { coicop: null, excluded: false },
