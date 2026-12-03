@@ -4,8 +4,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { addMonths, monthOfDay } from '../forecasting/core/calendar';
-import { ENGINE_VERSION } from '../forecasting/core/projection/engine';
+import { ENGINE_VERSION, forecastStartMonth } from '../forecasting/core/projection/engine';
 import {
   compareForecasts,
   type ScenarioComparison,
@@ -75,6 +74,7 @@ export function summaryOf(
     warnings: result.warnings,
     startingBalanceMinor: result.startingBalanceMinor,
     modeledPatterns: result.modeledPatterns,
+    oneOffs: { excluded: result.oneOffs.excluded, candidates: result.oneOffs.candidates },
     income: (({ evaluations: _evaluations, ...rest }) => rest)(result.income),
     categories: result.categories.map(
       ({ evaluations: _evaluations, ...rest }) => rest,
@@ -260,7 +260,7 @@ export class ForecastService {
       (await this.createRun(key, fingerprint, {
         scenarioName: definition.name,
         asOf: context.today,
-        firstMonth: addMonths(monthOfDay(context.today), 1),
+        firstMonth: forecastStartMonth(context.today),
         modelVersion: ENGINE_VERSION,
         country: context.settings.inflationCountry,
         inputs: {

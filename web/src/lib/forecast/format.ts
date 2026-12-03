@@ -1,4 +1,5 @@
 import { formatMoney, formatSignedMoney } from '@/lib/statistics/format';
+import { withSign } from '@/lib/transactions/format';
 
 export { formatMoney, formatSignedMoney };
 
@@ -16,7 +17,8 @@ export function formatRate(rate: number | null | undefined): string {
 /** Signed rate: 0.031 → '+3.1%'. */
 export function formatSignedRate(rate: number | null | undefined): string {
   if (rate === null || rate === undefined) return '—';
-  return `${rate > 0 ? '+' : rate < 0 ? '−' : ''}${percentFormat.format(Math.abs(rate))}`;
+  const percent = percentFormat.format(Math.abs(rate));
+  return rate === 0 ? percent : withSign(rate > 0 ? '+' : '−', percent);
 }
 
 /** Money or '—' for unavailable values (never a made-up zero). */

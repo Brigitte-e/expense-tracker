@@ -26,13 +26,12 @@ export function hasHeaders(
 export function mapSpreadsheet(
   file: Buffer,
   requiredHeaders: HeaderMatcher[],
-  mapRow: (row: Record<string, string>) => NormalizedTransaction | null,
+  mapRow: (
+    row: Record<string, string>,
+  ) => NormalizedTransaction | NormalizedTransaction[] | null,
 ): NormalizedTransaction[] {
   const records = extractRecords(readSpreadsheet(file), requiredHeaders);
-  return records.flatMap((row) => {
-    const transaction = mapRow(row);
-    return transaction ? [transaction] : [];
-  });
+  return records.flatMap((row) => mapRow(row) ?? []);
 }
 
 function extractRecords(

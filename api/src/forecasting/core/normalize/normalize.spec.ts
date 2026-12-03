@@ -54,6 +54,17 @@ describe('classifyTransaction', () => {
     ).toBe('SALARY');
   });
 
+  it('keeps imported fee rows as bank fees whatever their merchant text', () => {
+    expect(
+      classifyTransaction({
+        ...base,
+        description: 'Revolut fee: Transfer to Anna',
+        type: 'EXPENSE',
+        category: 'TRANSFER',
+      }).kind,
+    ).toBe('BANK_FEE');
+  });
+
   it('lets a user override win over every rule', () => {
     const result = classifyTransaction(
       { ...base, description: 'Transfer to landlord', type: 'EXPENSE', category: 'TRANSFER' },

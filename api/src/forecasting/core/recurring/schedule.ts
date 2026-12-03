@@ -171,6 +171,27 @@ export function paymentDays(pattern: RecurringPattern, from: DayKey, to: DayKey)
   return days;
 }
 
+/**
+ * Every payment day of a modeled pattern within [from, to] on its calendar,
+ * including days before `nextDate` (stepping on from the last observed
+ * payment). Used for the current month, whose early payments may already
+ * have happened or may be missing from the imported statements.
+ */
+export function calendarDays(pattern: RecurringPattern, from: DayKey, to: DayKey): DayKey[] {
+  if (!pattern.modeled || !pattern.nextDate || pattern.status === 'REJECTED') return [];
+  const start = pattern.lastDate ?? pattern.nextDate;
+  const days: DayKey[] = [];
+  let day = start === pattern.lastDate ? nextOccurrence(start, pattern.frequency, pattern.anchorDay) : start;
+  let guard = 0;
+  while (day <= to && guard < 2000) {
+    if (pattern.endDate && day > pattern.endDate) break;
+    if (day >= from) days.push(day);
+    day = nextOccurrence(day, pattern.frequency, pattern.anchorDay);
+    guard += 1;
+  }
+  return days;
+}
+
 /** Number of payments and total amount of a pattern in a calendar month. */
 export function paymentsInMonth(pattern: RecurringPattern, month: MonthKey): { count: number; totalMinor: Minor } {
   const days = paymentDays(pattern, firstDayOf(month), lastDayOf(month));

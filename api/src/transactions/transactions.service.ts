@@ -173,14 +173,21 @@ export class TransactionsService {
   }): Promise<{ imported: number; skipped: number }> {
     const unique = new Map<
       string,
-      NormalizedTransaction & { transactionHash: string }
+      NormalizedTransaction & { transactionHash: string; occurrence: number }
     >();
+    // Identical rows in one statement are separate transactions: number them.
+    const seen = new Map<string, number>();
 
     for (const transaction of input.transactions) {
-      const hash = statementHash({ ...transaction, userId: input.userId });
-      if (!unique.has(hash)) {
-        unique.set(hash, { ...transaction, transactionHash: hash });
-      }
+      const base = statementHash({ ...transaction, userId: input.userId });
+      const occurrence = (seen.get(base) ?? 0) + 1;
+      seen.set(base, occurrence);
+      const hash = statementHash({
+        ...transaction,
+        userId: input.userId,
+        occurrence,
+      });
+      unique.set(hash, { ...transaction, transactionHash: hash, occurrence });
     }
 
     const isKnown =
@@ -219,7 +226,12 @@ export class TransactionsService {
   private async loadKnown(
     userId: string,
   ): Promise<
-    (row: NormalizedTransaction & { transactionHash: string }) => boolean
+    (
+      row: NormalizedTransaction & {
+        transactionHash: string;
+        occurrence: number;
+      },
+    ) => boolean
   > {
     const { Account, Transaction } = this.prisma.client.orm.public;
     const [accounts, existing] = await Promise.all([
@@ -232,7 +244,9 @@ export class TransactionsService {
 
     return (transaction) =>
       rows.has(transaction.transactionHash) ||
-      accounts.some(({ id }) => {
+      // Account hashes could only ever hold the first of identical rows.
+      (transaction.occurrence === 1 &&
+        accounts.some(({ id }) => {
         const row = rows.get(
           transactionHash({ ...transaction, accountId: id }),
         );
@@ -242,7 +256,7 @@ export class TransactionsService {
           row !== undefined &&
           (row.importId === null || row.currency === transaction.currency)
         );
-      });
+      }));
   }
 
   /**

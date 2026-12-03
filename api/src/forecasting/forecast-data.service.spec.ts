@@ -12,6 +12,8 @@ function mockModel() {
     select: jest.fn(),
     all: jest.fn(),
     first: jest.fn(),
+    update: jest.fn(),
+    create: jest.fn(),
   };
   model.where.mockReturnValue(model);
   model.select.mockReturnValue(model);
@@ -106,6 +108,37 @@ describe('ForecastDataService', () => {
       TRANSFER: 900_0000,
     });
     expect(april?.values?.consumerExpensesMinor).toBe(950_0000);
+  });
+
+  describe('setOneOff', () => {
+    it('stores a ONE_OFF override for the user\'s expense', async () => {
+      Transaction.first.mockResolvedValue({ id: 't1', type: 'EXPENSE' });
+      TransactionClassificationOverride.first.mockResolvedValue(null);
+      await service.setOneOff(userId, 't1', true);
+      expect(Transaction.where).toHaveBeenCalledWith({ id: 't1', userId });
+      expect(TransactionClassificationOverride.create).toHaveBeenCalledWith({
+        userId,
+        transactionId: 't1',
+        kind: 'ONE_OFF',
+      });
+    });
+
+    it('turns an existing override into ordinary spending', async () => {
+      Transaction.first.mockResolvedValue({ id: 't1', type: 'EXPENSE' });
+      TransactionClassificationOverride.first.mockResolvedValue({ id: 'o1' });
+      await service.setOneOff(userId, 't1', false);
+      expect(TransactionClassificationOverride.where).toHaveBeenLastCalledWith({ id: 'o1', userId });
+      expect(TransactionClassificationOverride.update).toHaveBeenCalledWith({ kind: 'CONSUMPTION' });
+      expect(TransactionClassificationOverride.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects income and other users' transactions", async () => {
+      Transaction.first.mockResolvedValueOnce({ id: 't1', type: 'INCOME' });
+      await expect(service.setOneOff(userId, 't1', true)).rejects.toThrow('Only expenses');
+      Transaction.first.mockResolvedValueOnce(null);
+      await expect(service.setOneOff(userId, 't2', true)).rejects.toThrow('not found');
+      expect(TransactionClassificationOverride.create).not.toHaveBeenCalled();
+    });
   });
 });
 

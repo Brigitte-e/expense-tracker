@@ -39,7 +39,7 @@ const seriesByCategory = new Map([
 ]);
 
 function run(definition: ScenarioDefinition) {
-  const applied = applyScenario(definition, patterns, { firstMonth: '2027-01', currency: 'EUR' });
+  const applied = applyScenario(definition, patterns, { firstMonth: '2026-12', currency: 'EUR' });
   return {
     applied,
     result: buildForecast({
@@ -70,12 +70,13 @@ describe('scenario engine', () => {
 
   it('what if rent increases by €150 from March?', () => {
     const { result, applied } = run(custom([{ type: 'RECURRING_CHANGE', patternKey: rentKey, from: '2027-03', deltaMinor: 150_0000 }]));
-    expect(category(result.months[1], 'HOUSING').totalMinor).toBe(950_0000);
-    expect(category(result.months[2], 'HOUSING').totalMinor).toBe(1100_0000);
+    // months[0] is December 2026, the current month.
+    expect(category(result.months[2], 'HOUSING').totalMinor).toBe(950_0000);
+    expect(category(result.months[3], 'HOUSING').totalMinor).toBe(1100_0000);
     expect(applied.descriptions[0]).toContain('950.00 → 1100.00');
     const diff = compareForecasts(baseline, result);
-    expect(diff.months[2].savingsMinor).toBe(-150_0000);
-    expect(diff.totalSavingsMinor).toBe(-150_0000 * 10);
+    expect(diff.months[3].savingsMinor).toBe(-150_0000);
+    expect(diff.totalSavingsMinor).toBe(-150_0000 * 9);
   });
 
   it('what if inflation reaches 6%? (fixed rent stays unchanged)', () => {
@@ -92,17 +93,19 @@ describe('scenario engine', () => {
     result.months.forEach((month, i) => {
       const before = baseline.months[i].categories.find((row) => row.category === 'RESTAURANTS')!;
       const after = month.categories.find((row) => row.category === 'RESTAURANTS')!;
-      expect(after.variableNominalMinor / before.variableNominalMinor).toBeCloseTo(0.8, 4);
+      // From January; December is before the change.
+      expect(after.variableNominalMinor / before.variableNominalMinor).toBeCloseTo(i === 0 ? 1 : 0.8, 4);
     });
   });
 
   it('what if salary rises 10%, or there is no income for three months?', () => {
     const raise = run(custom([{ type: 'SALARY_CHANGE', from: '2027-01', percent: 0.1 }])).result;
-    expect(raise.months[0].fixedIncomeMinor).toBe(3850_0000);
+    expect(raise.months[0].fixedIncomeMinor).toBe(3500_0000);
+    expect(raise.months[1].fixedIncomeMinor).toBe(3850_0000);
 
     const loss = run(custom([{ type: 'INCOME_LOSS', from: '2027-02', months: 3 }])).result;
-    expect(loss.months.map((m) => m.incomeMinor > 0)).toEqual([true, false, false, false, true, true, true, true, true, true, true, true]);
-    expect(loss.months[3].savingsMinor).toBeLessThan(0);
+    expect(loss.months.map((m) => m.incomeMinor > 0)).toEqual([true, true, false, false, false, true, true, true, true, true, true, true]);
+    expect(loss.months[4].savingsMinor).toBeLessThan(0);
   });
 
   it('what if I buy a car next year? (one-time expense counted once, in its month)', () => {
@@ -123,8 +126,8 @@ describe('scenario engine', () => {
         { type: 'INFLATION', annualRate: 0.08 },
       ]),
     );
-    expect(category(result.months[3], 'HOUSING').totalMinor).toBe(0);
-    expect(category(result.months[1], 'ENTERTAINMENT').totalMinor).toBe(40_0000);
+    expect(category(result.months[4], 'HOUSING').totalMinor).toBe(0);
+    expect(category(result.months[2], 'ENTERTAINMENT').totalMinor).toBe(40_0000);
     expect(category(result.months[0], 'RESTAURANTS').annualInflationRate).toBe(0.08);
   });
 

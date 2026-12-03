@@ -36,6 +36,9 @@ export const TRANSACTION_KINDS = [
   'FX_EXCHANGE',
   'BANK_FEE',
   'TAX',
+  // A purchase that is not part of ordinary spending (a car, a sofa): kept in
+  // history and statistics, left out of the data forecasts are trained on.
+  'ONE_OFF',
 ] as const;
 
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
@@ -66,6 +69,7 @@ export type CashFlowClass =
 
 export const KIND_CLASS: Record<TransactionKind, CashFlowClass> = {
   CONSUMPTION: 'CONSUMPTION',
+  ONE_OFF: 'CONSUMPTION',
   REFUND: 'CONSUMPTION',
   BANK_FEE: 'CONSUMPTION',
   CASH_WITHDRAWAL: 'CONSUMPTION',

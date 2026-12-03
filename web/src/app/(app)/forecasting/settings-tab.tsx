@@ -31,14 +31,23 @@ const schema = z.object({
 });
 
 /** Starting balance (for the liquidity projection) and inflation country. */
-export function SettingsPanel({ currency }: { currency: string | undefined }) {
+export function SettingsTab({ currency }: { currency: string | undefined }) {
   const { data } = useForecastControllerGetSettings();
 
   return (
-    <details className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <summary className="cursor-pointer font-semibold">Forecast settings</summary>
-      {data ? <SettingsForm settings={data} currency={currency} /> : <p className="mt-3 text-zinc-500">Loading…</p>}
-    </details>
+    <section aria-labelledby="forecast-settings-heading" className="flex flex-col gap-1">
+      <h2 id="forecast-settings-heading" className="text-lg font-semibold">
+        Forecast settings
+      </h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        These apply to every forecast in General.{currency && ` Balances are set per currency; showing ${currency}.`}
+      </p>
+      {data ? (
+        <SettingsForm key={currency ?? ''} settings={data} currency={currency} />
+      ) : (
+        <p className="mt-3 text-zinc-500">Loading…</p>
+      )}
+    </section>
   );
 }
 

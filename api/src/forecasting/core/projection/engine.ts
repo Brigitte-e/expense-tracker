@@ -1,6 +1,7 @@
 import type { DataQuality, MonthlyDataset, Warning } from '../aggregate/monthly';
 import { dataQualityFor } from '../aggregate/monthly';
-import { selectModel, type ModelEvaluation } from '../backtest/backtest';
+import { selectModel, type ModelEvaluation, type Selection } from '../backtest/backtest';
+import { detectLevelShift, type LevelShift } from '../backtest/level-shift';
 import {
   addMonths,
   firstDayOf,
@@ -15,7 +16,8 @@ import type { ResolvedPriceSeries } from '../inflation/price-series';
 import { chooseReferenceMonth } from '../inflation/real';
 import type { Minor } from '../money';
 import type { NormalizedTransaction } from '../normalize/types';
-import { amountIn, paymentDays } from '../recurring/schedule';
+import { findOneOffs, type OneOffResult } from '../oneoff/one-offs';
+import { amountIn, calendarDays, paymentDays } from '../recurring/schedule';
 import type { RecurringPattern } from '../recurring/types';
 import {
   DEFAULT_PROJECTION_CONFIG,
@@ -27,7 +29,7 @@ import {
   type RateSource,
 } from './inflation';
 
-export const ENGINE_VERSION = 'forecast-engine/1.0.0';
+export const ENGINE_VERSION = 'forecast-engine/1.1.0';
 export const ALLOWED_HORIZONS = [1, 3, 6, 12, 24, 36, 60] as const;
 
 /** Category key for expenses outside consumer prices (loan interest). */
@@ -186,6 +188,51 @@ export interface ResidualHistory {
   categories: Record<string, (number | null)[]>;
 }
 
+/**
+ * Total variable spending: category forecasts are checked against a model
+ * of the total. When the total model forecast past months clearly better
+ * (one month ahead, same months), categories are scaled to its total
+ * (top-down); otherwise their sum stands (bottom-up).
+ */
+export interface SpendingModelSummary {
+  /** First month the spending models learn from (after a level shift). */
+  trainingFrom: MonthKey | null;
+  trainingMonths: number;
+  levelShift: (LevelShift & { month: MonthKey }) | null;
+  method: 'BOTTOM_UP' | 'TOP_DOWN';
+  aggregateModelId: string | null;
+  aggregateModelLabel: string | null;
+  /** One-month-ahead MAE of the summed category forecasts (real, minor units). */
+  bottomUpMae: number | null;
+  /** Same months, for the model of the total. */
+  aggregateMae: number | null;
+  validationMonths: number;
+  /** Total forecast ÷ sum of categories in the first month (1 when bottom-up). */
+  scale: number;
+}
+
+export interface SideFlowModel {
+  modelId: string;
+  modelLabel: string;
+  selectedMae: number | null;
+  /** Forecast per forecast month (minor units, nominal). */
+  forecast: number[];
+}
+
+/**
+ * Money that leaves or enters this currency's accounts without being income
+ * or spending: transfers and currency exchanges with no matching leg in the
+ * user's data (to other banks, to other people), investments and loan
+ * principal. Card repayments are left out: the card's purchases are spending.
+ */
+export function isUnmatchedOtherFlow(row: NormalizedTransaction): boolean {
+  if (row.flowClass === 'FINANCING' || row.flowClass === 'INVESTMENT') return true;
+  return (row.kind === 'INTERNAL_TRANSFER' || row.kind === 'FX_EXCHANGE') && !row.transferRef;
+}
+
+/** Relative MAE improvement the total model needs to override categories. */
+export const TOP_DOWN_MARGIN = 0.05;
+
 export interface ForecastResult {
   version: string;
   currency: string;
@@ -204,6 +251,19 @@ export interface ForecastResult {
   income: IncomeModelSummary;
   modeledPatterns: string[];
   residuals: ResidualHistory;
+  /** Purchases left out of training as one-offs, and the largest kept. */
+  oneOffs: OneOffResult;
+  /** How total spending was modeled (training window and reconciliation). */
+  spending: SpendingModelSummary;
+  /**
+   * Models of flows outside income and spending: irregular taxes (reduce
+   * income) and transfers, investments and loan principal without a matching
+   * leg (change the balance only). Null when there were none.
+   */
+  sideFlows: {
+    taxes: Omit<SideFlowModel, 'forecast'> | null;
+    otherCashFlows: Omit<SideFlowModel, 'forecast'> | null;
+  };
   assumptions: string[];
   warnings: Warning[];
 }
@@ -220,6 +280,15 @@ function add(matrix: Matrix, key: string, month: MonthKey, value: number): void 
   const row = matrix.get(key) ?? new Map<MonthKey, number>();
   row.set(month, (row.get(month) ?? 0) + value);
   matrix.set(key, row);
+}
+
+/**
+ * The first forecast month: the current one. It is forecast in full, from
+ * the balance at the end of the previous month, so the salary and spending
+ * still to come this month are part of the projection.
+ */
+export function forecastStartMonth(today: DayKey): MonthKey {
+  return monthOfDay(today);
 }
 
 /** The newest run of consecutive COMPLETE months. */
@@ -251,7 +320,9 @@ export function buildForecast(input: EngineInput): ForecastResult {
   const config = input.projectionConfig ?? DEFAULT_PROJECTION_CONFIG;
   const warnings: Warning[] = [...input.dataset.warnings];
   const currentMonth = monthOfDay(input.today);
-  const firstMonth = addMonths(currentMonth, 1);
+  const firstMonth = forecastStartMonth(input.today);
+  // The projection starts from the balance at the end of this day.
+  const anchorDay = lastDayOf(addMonths(firstMonth, -1));
   const forecastMonths = monthRange(firstMonth, addMonths(firstMonth, input.horizon - 1));
   const endMonth = forecastMonths[forecastMonths.length - 1];
 
@@ -268,15 +339,38 @@ export function buildForecast(input: EngineInput): ForecastResult {
   const modeled = patterns.filter((pattern) => pattern.modeled);
   const modeledIds = new Set(modeled.flatMap((pattern) => pattern.transactionIds));
 
+  // One-off purchases stay in history but are not ordinary spending to learn from.
+  const oneOffs = findOneOffs(input.transactions, { currency, months: window, recurringIds: modeledIds });
+  const oneOffIds = new Set(oneOffs.excluded.map((purchase) => purchase.transactionId));
+  if (oneOffs.excluded.length > 0) {
+    const listed = oneOffs.excluded
+      .map((purchase) => `${purchase.description} (${purchase.day}, ${money(purchase.amountMinor)} ${currency})`)
+      .join('; ');
+    warnings.push({
+      code: 'ONE_OFF_EXCLUDED',
+      message: `${oneOffs.excluded.length} one-off purchase(s) are left out of the spending models: ${listed}.`,
+      months: [...new Set(oneOffs.excluded.map((purchase) => purchase.month))],
+    });
+  }
+
   // Residual history: consumption and income not explained by modeled patterns.
   const windowSet = new Set(window);
   const residualExpenses: Matrix = new Map();
   const residualIncome = new Map<MonthKey, number>();
+  // Taxes paid (positive) and cash moved out of (negative) or into this
+  // currency's accounts without a matching leg: neither is income or spending,
+  // but both change the balance.
+  const residualTaxes = new Map<MonthKey, number>();
+  const residualOther = new Map<MonthKey, number>();
+  const addTo = (map: Map<MonthKey, number>, month: MonthKey, value: number) => map.set(month, (map.get(month) ?? 0) + value);
   for (const row of input.transactions) {
     if (row.currency !== currency || row.duplicateOf || !windowSet.has(row.month) || modeledIds.has(row.id)) continue;
+    if (oneOffIds.has(row.id) || (row.refundOf && oneOffIds.has(row.refundOf))) continue;
     if (row.flowClass === 'CONSUMPTION') add(residualExpenses, row.category, row.month, -row.signedMinor);
     else if (row.flowClass === 'NON_CONSUMPTION_EXPENSE') add(residualExpenses, NON_CONSUMPTION_CATEGORY, row.month, -row.signedMinor);
-    else if (row.flowClass === 'INCOME') residualIncome.set(row.month, (residualIncome.get(row.month) ?? 0) + row.signedMinor);
+    else if (row.flowClass === 'INCOME' && row.kind === 'TAX') addTo(residualTaxes, row.month, -row.signedMinor);
+    else if (row.flowClass === 'INCOME') addTo(residualIncome, row.month, row.signedMinor);
+    else if (isUnmatchedOtherFlow(row)) addTo(residualOther, row.month, row.signedMinor);
   }
 
   const adjustments = input.adjustments ?? {};
@@ -328,12 +422,36 @@ export function buildForecast(input: EngineInput): ForecastResult {
   const steps = forecastMonths.map((month) => (origin ? monthDiff(origin, month) : 0));
   const maxStep = Math.max(...steps, 1);
 
+  // Real spending per category over the whole window, and its total.
+  const sortedCategories = [...categories].sort();
+  const fullValues = new Map(
+    sortedCategories.map((category) => {
+      const row = residualExpenses.get(category);
+      return [category, window.map((month) => realValue(category, month, row?.get(month) ?? 0))] as const;
+    }),
+  );
+  const total = window.map((_, index) => sortedCategories.reduce((sum, category) => sum + fullValues.get(category)![index], 0));
+
+  // When total spending clearly changed level, learn from the months since.
+  const shift = detectLevelShift(total);
+  const offset = shift?.index ?? 0;
+  const spendingWindow = window.slice(offset);
+  if (shift) {
+    warnings.push({
+      code: 'SPENDING_LEVEL_SHIFT',
+      message: `Variable spending changed from about ${money(shift.meanBefore)} to ${money(shift.meanAfter)} ${currency} a month (at ${referenceMonth ?? 'current'} prices) from ${window[offset]}; spending models learn from the ${spendingWindow.length} months since.`,
+      months: [window[offset]],
+    });
+  }
+
   const summaries: CategoryModelSummary[] = [];
   const variableReal = new Map<string, number[]>();
+  const selections = new Map<string, Selection>();
   const residuals: ResidualHistory = { months: window, income: null, categories: {} };
-  for (const category of [...categories].sort()) {
-    const row = residualExpenses.get(category);
-    const values = window.map((month) => realValue(category, month, row?.get(month) ?? 0));
+  // Errors keep their month positions in the full window.
+  const shifted = (rows: readonly { index: number; error: number }[]) => rows.map((row) => ({ ...row, index: row.index + offset }));
+  for (const category of sortedCategories) {
+    const values = fullValues.get(category)!.slice(offset);
     const fixedPatterns = modeled.filter((p) => p.direction === 'OUTFLOW' && p.amountType === 'FIXED' && categoryOf(p) === category);
     const variablePatterns = modeled.filter((p) => p.direction === 'OUTFLOW' && p.amountType === 'VARIABLE' && categoryOf(p) === category);
     const projection = projectionFor(category);
@@ -365,8 +483,9 @@ export function buildForecast(input: EngineInput): ForecastResult {
 
     if (values.some((value) => value !== 0)) {
       const selection = selectModel(values, maxStep, { clampAtZero: true });
+      selections.set(category, selection);
       variableReal.set(category, steps.map((step) => selection.forecast[Math.max(step, 1) - 1] ?? 0));
-      residuals.categories[category] = residualRow(values.length, selection.residuals);
+      residuals.categories[category] = residualRow(window.length, shifted(selection.residuals));
       summary = {
         ...summary,
         modelId: selection.model.id,
@@ -385,6 +504,23 @@ export function buildForecast(input: EngineInput): ForecastResult {
     summaries.push(summary);
   }
 
+  const spending = reconcileSpending({
+    total: total.slice(offset),
+    selections,
+    variableReal,
+    steps,
+    maxStep,
+  });
+  spending.trainingFrom = spendingWindow[0] ?? null;
+  spending.trainingMonths = spendingWindow.length;
+  spending.levelShift = shift ? { ...shift, month: window[offset] } : null;
+  if (spending.method === 'TOP_DOWN') {
+    warnings.push({
+      code: 'TOP_DOWN_SPENDING',
+      message: `Category forecasts added up to more error on past months (${money(spending.bottomUpMae!)} ${currency} a month) than a ${spending.aggregateModelLabel} of total spending (${money(spending.aggregateMae!)} ${currency}), so categories are scaled to that total (×${spending.scale.toFixed(2)} next month).`,
+    });
+  }
+
   // Income: recurring patterns are scheduled; the rest is modeled (nominal:
   // income is never assumed to follow inflation).
   const incomeValues = window.map((month) => residualIncome.get(month) ?? 0);
@@ -401,6 +537,21 @@ export function buildForecast(input: EngineInput): ForecastResult {
     salaryPatterns: modeled.filter((p) => p.direction === 'INFLOW' && p.salaryLike).map((p) => p.key),
     explanation: '',
   };
+  // Irregular taxes and unmatched transfers: modeled like spending, nominal.
+  const sideSeries = (map: Map<MonthKey, number>, clampAtZero: boolean): SideFlowModel | null => {
+    const values = window.map((month) => map.get(month) ?? 0);
+    if (!values.some((value) => value !== 0)) return null;
+    const selection = selectModel(values, maxStep, { clampAtZero });
+    return {
+      modelId: selection.model.id,
+      modelLabel: selection.model.label,
+      selectedMae: selection.selected.validation?.mae ?? null,
+      forecast: steps.map((step) => selection.forecast[Math.max(step, 1) - 1] ?? 0),
+    };
+  };
+  const taxModel = sideSeries(residualTaxes, true);
+  const otherFlowModel = sideSeries(residualOther, false);
+
   if (incomeValues.some((value) => value !== 0)) {
     const selection = selectModel(incomeValues, maxStep, { clampAtZero: true });
     incomeForecast = steps.map((step) => selection.forecast[Math.max(step, 1) - 1] ?? 0);
@@ -417,13 +568,16 @@ export function buildForecast(input: EngineInput): ForecastResult {
     };
   }
 
-  // Starting liquidity: the stated balance rolled forward with actual cash flows.
+  // Starting liquidity: the stated balance moved to the end of last month with
+  // the actual cash flows in between (backwards when it was read later).
   let startingBalance: number | null = null;
   if (input.startingBalance) {
+    const asOf = input.startingBalance.asOf;
     startingBalance = input.startingBalance.amountMinor;
     for (const row of input.transactions) {
       if (row.currency !== currency || row.duplicateOf || row.kind === 'CARD_REPAYMENT') continue;
-      if (row.day > input.startingBalance.asOf && row.day <= input.today) startingBalance += row.signedMinor;
+      if (row.day > asOf && row.day <= anchorDay) startingBalance += row.signedMinor;
+      else if (row.day > anchorDay && row.day <= asOf) startingBalance -= row.signedMinor;
     }
   } else {
     warnings.push({
@@ -448,6 +602,23 @@ export function buildForecast(input: EngineInput): ForecastResult {
   const levelNow = personalLevel(currentMonth);
 
   const growth = input.salaryGrowthAnnual ?? 0;
+  // Payments of modeled patterns already made this month: the current month
+  // is forecast in full, but the schedule only holds payments still to come.
+  const transactionById = new Map(input.transactions.map((row) => [row.id, row]));
+  const paidThisMonth = (pattern: RecurringPattern): { count: number; minor: number } => {
+    let count = 0;
+    let minor = 0;
+    for (const id of pattern.transactionIds) {
+      const row = transactionById.get(id);
+      if (!row || row.duplicateOf || row.currency !== currency) continue;
+      if (row.day > anchorDay && row.day <= input.today) {
+        count += 1;
+        minor += Math.abs(row.signedMinor);
+      }
+    }
+    return { count, minor };
+  };
+
   let accumulated = 0;
   let balance = startingBalance;
   let balanceFrozen = startingBalance;
@@ -461,14 +632,23 @@ export function buildForecast(input: EngineInput): ForecastResult {
 
     const recurringBy = new Map<string, { fixed: number; variable: number; variableFrozen: number }>();
     for (const pattern of modeled) {
-      const count = paymentDays(pattern, from, to).length;
-      if (count === 0) continue;
-      const amount = count * amountIn(pattern, month);
+      // The current month: payments made so far (actual amounts, untouched by
+      // scenarios and inflation), then the rest of its calendar.
+      const done = index === 0 ? paidThisMonth(pattern) : { count: 0, minor: 0 };
+      const count =
+        index === 0
+          ? Math.max(0, calendarDays(pattern, from, to).length - done.count)
+          : paymentDays(pattern, from, to).length;
+      const paid = done.minor;
+      if (count === 0 && paid === 0) continue;
+      const scheduled = count * amountIn(pattern, month);
+      const amount = scheduled + paid;
       if (pattern.direction === 'INFLOW' && pattern.flowClass === 'INCOME') {
         if (pattern.salaryLike) {
-          if (adjustments.incomeLoss?.(month)) continue;
+          fixedIncome += paid;
+          if (scheduled === 0 || adjustments.incomeLoss?.(month)) continue;
           const raise = growth !== 0 ? Math.pow(1 + growth, (index + 1) / 12) : 1;
-          const base = amount * raise;
+          const base = scheduled * raise;
           fixedIncome += adjustments.salary ? adjustments.salary(month, base) : base;
         } else {
           fixedIncome += amount;
@@ -483,7 +663,7 @@ export function buildForecast(input: EngineInput): ForecastResult {
         } else {
           const projection = projectionFor(category);
           const factor = projection?.frozenPrice ? (projection.priceAt(month) ?? projection.frozenPrice) / projection.frozenPrice : 1;
-          entry.variable += amount * factor;
+          entry.variable += scheduled * factor + paid;
           entry.variableFrozen += amount;
         }
         recurringBy.set(category, entry);
@@ -542,7 +722,9 @@ export function buildForecast(input: EngineInput): ForecastResult {
 
     const fixedIncomeMinor = Math.round(fixedIncome - taxes);
     const incomeLoss = adjustments.incomeLoss?.(month) ?? false;
-    const variableIncomeMinor = incomeLoss ? 0 : Math.round(incomeForecast[index]);
+    // Irregular taxes are paid whatever the income.
+    const variableIncomeMinor = (incomeLoss ? 0 : Math.round(incomeForecast[index])) - Math.round(taxModel?.forecast[index] ?? 0);
+    otherFlows += otherFlowModel?.forecast[index] ?? 0;
     let oneTimeIncomeMinor = 0;
     for (const item of adjustments.oneTime ?? []) {
       if (item.month !== month) continue;
@@ -629,9 +811,87 @@ export function buildForecast(input: EngineInput): ForecastResult {
     income: incomeSummary,
     modeledPatterns: modeled.map((pattern) => pattern.key),
     residuals,
-    assumptions: assumptionsFor(input.scenario, config, referenceMonth, growth),
+    oneOffs,
+    spending,
+    sideFlows: {
+      taxes: taxModel && (({ forecast: _forecast, ...rest }) => rest)(taxModel),
+      otherCashFlows: otherFlowModel && (({ forecast: _forecast, ...rest }) => rest)(otherFlowModel),
+    },
+    assumptions: [
+      ...assumptionsFor(input.scenario, config, referenceMonth, growth),
+      ...(taxModel
+        ? [`Irregular tax payments are forecast with a ${taxModel.modelLabel} of past payments (${money(taxModel.forecast[0] ?? 0)} ${currency} next month) and reduce income.`]
+        : []),
+      ...(otherFlowModel
+        ? [`Transfers without a matching account in the data (to other banks or people), investments and loan principal are forecast with a ${otherFlowModel.modelLabel} (${money(otherFlowModel.forecast[0] ?? 0)} ${currency} next month). They change the balance but are not spending.`]
+        : []),
+    ],
     warnings,
   };
+}
+
+/**
+ * Compares the summed category forecasts with a model of total spending on
+ * the months both were validated on, and scales the categories to the total
+ * model when it was clearly more accurate. Mutates `variableReal`.
+ */
+export function reconcileSpending(input: {
+  total: readonly number[];
+  selections: ReadonlyMap<string, Selection>;
+  variableReal: Map<string, number[]>;
+  steps: readonly number[];
+  maxStep: number;
+}): SpendingModelSummary {
+  const summary: SpendingModelSummary = {
+    trainingFrom: null,
+    trainingMonths: input.total.length,
+    levelShift: null,
+    method: 'BOTTOM_UP',
+    aggregateModelId: null,
+    aggregateModelLabel: null,
+    bottomUpMae: null,
+    aggregateMae: null,
+    validationMonths: 0,
+    scale: 1,
+  };
+  if (input.selections.size < 2 || !input.total.some((value) => value !== 0)) return summary;
+
+  const aggregate = selectModel(input.total, input.maxStep, { clampAtZero: true });
+  summary.aggregateModelId = aggregate.model.id;
+  summary.aggregateModelLabel = aggregate.model.label;
+
+  // Months every category and the total model were validated on.
+  const sums = new Map<number, { error: number; count: number }>();
+  for (const selection of input.selections.values()) {
+    for (const { index, error } of selection.residuals) {
+      const entry = sums.get(index) ?? { error: 0, count: 0 };
+      entry.error += error;
+      entry.count += 1;
+      sums.set(index, entry);
+    }
+  }
+  const aggregateErrors = new Map(aggregate.residuals.map((row) => [row.index, row.error]));
+  const common = [...sums]
+    .filter(([index, entry]) => entry.count === input.selections.size && aggregateErrors.has(index))
+    .map(([index, entry]) => ({ bottomUp: Math.abs(entry.error), total: Math.abs(aggregateErrors.get(index)!) }));
+  summary.validationMonths = common.length;
+  if (common.length < 3) return summary;
+
+  summary.bottomUpMae = common.reduce((sum, row) => sum + row.bottomUp, 0) / common.length;
+  summary.aggregateMae = common.reduce((sum, row) => sum + row.total, 0) / common.length;
+  if (summary.aggregateMae >= summary.bottomUpMae * (1 - TOP_DOWN_MARGIN)) return summary;
+
+  summary.method = 'TOP_DOWN';
+  input.steps.forEach((step, index) => {
+    const target = aggregate.forecast[Math.max(step, 1) - 1] ?? 0;
+    let sum = 0;
+    for (const values of input.variableReal.values()) sum += values[index];
+    if (sum <= 0) return;
+    const factor = target / sum;
+    if (index === 0) summary.scale = factor;
+    for (const values of input.variableReal.values()) values[index] *= factor;
+  });
+  return summary;
 }
 
 function categoryOf(pattern: RecurringPattern): string {
@@ -696,7 +956,7 @@ function assumptionsFor(
     `Projected inflation is a scenario assumption (${scenario.name.toLowerCase()}), not an official forecast: recent official inflation reverting towards ${percent(config.longTermRate)} a year${scenario.shift ? `, shifted by ${scenario.shift > 0 ? '+' : ''}${(scenario.shift * 100).toFixed(1)} points` : ''}.`,
     'Fixed recurring payments keep their contract amounts unless a change is scheduled.',
     growth ? `Recurring salary grows ${percent(growth)} a year.` : 'Salary stays at its latest amount; it is not raised with inflation.',
-    'The forecast starts next month; the rest of the current month is not projected.',
+    'The forecast covers the whole current month, starting from the balance at the end of last month.',
     'Model choice uses one-month-ahead rolling validation on past data, at today’s inflation data (retrospective, not real-time vintages).',
   ];
   return list;

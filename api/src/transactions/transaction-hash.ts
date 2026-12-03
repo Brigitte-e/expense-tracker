@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 
-/** Tells a statement's transactions apart, whichever file they come from. */
+/**
+ * Tells a statement's transactions apart, whichever file they come from.
+ *
+ * Two real purchases can share the day, amount and description (two coffees
+ * at the same café). `occurrence` numbers such rows within one statement, in
+ * statement order: the first keeps the original hash, so statements imported
+ * before occurrences existed are still recognised, and later ones get their
+ * own. Statements cover whole days, so a row keeps its number in any file.
+ */
 export function statementHash(input: {
   userId: string;
   date: Date;
@@ -8,7 +16,9 @@ export function statementHash(input: {
   currency: string;
   type: string;
   description: string;
+  occurrence?: number;
 }): string {
+  const occurrence = input.occurrence ?? 1;
   const payload = [
     'statement',
     input.userId,
@@ -17,6 +27,7 @@ export function statementHash(input: {
     input.currency,
     input.type,
     input.description,
+    ...(occurrence > 1 ? [`#${occurrence}`] : []),
   ].join('\n');
 
   return createHash('sha256').update(payload).digest('hex');

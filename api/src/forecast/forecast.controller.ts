@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiExtraModels, ApiNoContentResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
@@ -33,6 +34,7 @@ import {
   ScenarioBody,
   ScenarioComparisonDto,
   ScenarioDto,
+  SetOneOffBody,
   StartingBalanceDto,
   UpdateForecastSettingsBody,
 } from './forecast.dto';
@@ -105,6 +107,25 @@ export class ForecastController {
       savingsRate: values?.savingsRate == null ? null : roundRate(values.savingsRate),
       netCashFlow: values ? minorToCents(values.netCashFlowMinor) : null,
     }));
+  }
+
+  /**
+   * Treats an expense as a one-off purchase (true: left out of forecasts) or
+   * as ordinary spending (false: never detected as one-off). Forecasts refresh
+   * on their next request.
+   */
+  @Put('one-offs/:transactionId')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async setOneOff(
+    @CurrentUser() user: AuthUser,
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @Body() body: SetOneOffBody,
+  ): Promise<void> {
+    if (typeof body?.oneOff !== 'boolean') {
+      throw new BadRequestException('oneOff must be a boolean');
+    }
+    await this.data.setOneOff(user.id, transactionId, body.oneOff);
   }
 
   @Get('settings')

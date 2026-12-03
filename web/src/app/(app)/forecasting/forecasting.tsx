@@ -11,7 +11,7 @@ import { InflationTab } from './inflation-tab';
 import { OverviewTab } from './overview-tab';
 import { RecurringTab } from './recurring-tab';
 import { ScenariosTab } from './scenarios-tab';
-import { SettingsPanel } from './settings-panel';
+import { SettingsTab } from './settings-tab';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -22,6 +22,13 @@ const TABS = [
   { id: 'goals', label: 'Goals' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
+
+/** Top-level sections: the forecasts themselves, and the settings that apply to all of them. */
+const SECTIONS = [
+  { id: 'general', label: 'General' },
+  { id: 'settings', label: 'Settings' },
+] as const;
+type SectionId = (typeof SECTIONS)[number]['id'];
 
 export const HORIZONS = [1, 3, 6, 12, 24, 36, 60] as const;
 export type Horizon = (typeof HORIZONS)[number];
@@ -65,6 +72,10 @@ export function Forecasting() {
   };
 
   const currency = supported.find((row) => row.currency === params.get('currency'))?.currency ?? supported[0]?.currency;
+  // Without a forecastable currency, settings is the only useful section (to change the inflation country).
+  const section: SectionId = !currency
+    ? 'settings'
+    : (SECTIONS.find((item) => item.id === params.get('section'))?.id ?? 'general');
   const tab: TabId = TABS.find((item) => item.id === params.get('tab'))?.id ?? 'overview';
   const requestedHorizon = Number(params.get('horizon'));
   const horizon: Horizon = (HORIZONS as readonly number[]).includes(requestedHorizon) ? (requestedHorizon as Horizon) : 12;
@@ -79,42 +90,62 @@ export function Forecasting() {
         </p>
       )}
 
-      {!currency ? (
-        <p className="text-zinc-500">
-          None of your currencies has official inflation data for your inflation country. Change the country in the settings
-          below.
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end gap-4">
-            {supported.length > 1 && (
-              <Select
-                label="Currency"
-                value={currency}
-                options={supported.map((row) => ({ value: row.currency, label: row.currency }))}
-                onChange={(value) => set({ currency: value })}
+      <nav aria-label="Forecasting" className="border-b border-zinc-200 dark:border-zinc-800">
+        <ul className="-mb-px flex gap-1 overflow-x-auto">
+          {SECTIONS.map((item) => (
+            <li key={item.id}>
+              <TabButton
+                label={item.label}
+                active={item.id === section}
+                disabled={item.id === 'general' && !currency}
+                onClick={() => set({ section: item.id })}
               />
-            )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {!currency && (
+        <p className="text-zinc-500">
+          None of your currencies has official inflation data for your inflation country. Change the country below.
+        </p>
+      )}
+
+      {currency && (
+        <div className="flex flex-wrap items-end gap-4">
+          {supported.length > 1 && (
+            <Select
+              label="Currency"
+              value={currency}
+              options={supported.map((row) => ({ value: row.currency, label: row.currency }))}
+              onChange={(value) => set({ currency: value })}
+            />
+          )}
+          {section === 'general' && (
             <Select
               label="Horizon"
               value={String(horizon)}
               options={HORIZONS.map((value) => ({ value: String(value), label: `${value} month${value === 1 ? '' : 's'}` }))}
               onChange={(value) => set({ horizon: value })}
             />
-          </div>
+          )}
+        </div>
+      )}
 
-          <nav aria-label="Forecast sections" className="border-b border-zinc-200 dark:border-zinc-800">
-            <ul className="-mb-px flex gap-1 overflow-x-auto">
+      {currency && section === 'general' && (
+        <>
+          <nav aria-label="Forecast views">
+            <ul className="flex gap-1 overflow-x-auto">
               {TABS.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     aria-current={item.id === tab ? 'page' : undefined}
                     onClick={() => set({ tab: item.id })}
-                    className={`border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap ${
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap ${
                       item.id === tab
-                        ? 'border-foreground text-foreground'
-                        : 'border-transparent text-zinc-600 hover:text-foreground dark:text-zinc-400'
+                        ? 'bg-zinc-100 text-foreground dark:bg-zinc-800'
+                        : 'text-zinc-600 hover:text-foreground dark:text-zinc-400'
                     }`}
                   >
                     {item.label}
@@ -133,8 +164,34 @@ export function Forecasting() {
         </>
       )}
 
-      <SettingsPanel currency={currency} />
+      {section === 'settings' && <SettingsTab currency={currency} />}
     </div>
+  );
+}
+
+function TabButton({
+  label,
+  active,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={active ? 'page' : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      className={`border-b-2 px-4 py-2 text-sm font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${
+        active ? 'border-foreground text-foreground' : 'border-transparent text-zinc-600 hover:text-foreground dark:text-zinc-400'
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 

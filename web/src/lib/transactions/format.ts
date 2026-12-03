@@ -16,8 +16,7 @@ export function formatAmount({
   currency,
   type,
 }: Pick<TransactionDto, 'amount' | 'currency' | 'type'>): string {
-  const sign = type === 'INCOME' ? '+' : '−';
-  return `${sign}${formatCurrency(amount, currency)}`;
+  return withSign(type === 'INCOME' ? '+' : '−', formatCurrency(amount, currency));
 }
 
 /** Just the number, for where the currency has a place of its own. */
@@ -25,7 +24,15 @@ export function formatAmountNumber({
   amount,
   type,
 }: Pick<TransactionDto, 'amount' | 'type'>): string {
-  return `${type === 'INCOME' ? '+' : '−'}${amountFormat.format(amount)}`;
+  return withSign(type === 'INCOME' ? '+' : '−', amountFormat.format(amount));
+}
+
+/**
+ * Glues a sign to its number so a line never breaks between them, or inside
+ * the number: a word joiner after the sign, no-break spaces within.
+ */
+export function withSign(sign: string, value: string): string {
+  return `${sign}\u2060${value.replace(/ /g, '\u00a0')}`;
 }
 
 const amountFormat = new Intl.NumberFormat('en', {
@@ -40,7 +47,7 @@ export function formatCurrency(amount: number, currency: string): string {
     );
   } catch {
     // Currencies come from bank statements and may not be valid ISO codes.
-    return `${amount.toFixed(2)} ${currency}`;
+    return `${amount.toFixed(2)}\u00a0${currency}`;
   }
 }
 

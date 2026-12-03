@@ -176,8 +176,8 @@ describe('buildForecast', () => {
     const months = result.months.map((m) => m.categories.find((c) => c.category === 'GROCERIES')!);
     months.forEach((row, index) => {
       expect(row.variableRealMinor).toBeCloseTo(realLevel, -2);
-      // Prices are last observed in Nov 2026; the forecast starts Jan 2027.
-      const expected = realLevel * Math.pow(1.05, (index + 2) / 12);
+      // Prices are last observed in Nov 2026; the forecast starts Dec 2026.
+      const expected = realLevel * Math.pow(1.05, (index + 1) / 12);
       expect(row.variableNominalMinor / expected).toBeCloseTo(1, 4);
       // No-inflation counterfactual keeps the same real forecast at frozen prices.
       expect(row.totalWithoutInflationMinor).toBeCloseTo(realLevel, -2);
@@ -222,8 +222,9 @@ describe('buildForecast', () => {
   });
 
   it('(14) is deterministic and (32) explains the computed numbers', () => {
-    const a = buildForecast(input(rows()));
-    const b = buildForecast(input(rows()));
+    const engineInput = input(rows());
+    const a = buildForecast(engineInput);
+    const b = buildForecast(engineInput);
     expect(a).toEqual(b);
     const groceries = a.categories.find((c) => c.category === 'GROCERIES')!;
     const first = a.months[0].categories.find((c) => c.category === 'GROCERIES')!;
@@ -233,6 +234,79 @@ describe('buildForecast', () => {
     expect(groceries.explanation).toContain(`${(first.inflationImpactMinor / 10_000).toFixed(2)} EUR`);
     const housing = a.categories.find((c) => c.category === 'HOUSING')!;
     expect(housing.explanation).toContain('950.00 EUR at their contract amounts');
+  });
+
+  describe('one-off purchases', () => {
+    const car = () =>
+      tx('2026-05-24', 12_876, 'EXPENSE', { id: 'car', importId: 's1', description: 'SERVILIMPSA AUTOMOCION', merchant: 'SERVILIMPSA AUTOMOCION', category: 'TRANSPORT' });
+    const transport = (result: ReturnType<typeof buildForecast>) =>
+      result.months[0].categories.find((c) => c.category === 'TRANSPORT')?.totalMinor ?? 0;
+
+    it('leaves a purchase worth months of spending out of training, keeping it in history', () => {
+      const engineInput = input(rows([car()]));
+      const result = buildForecast(engineInput);
+      expect(result.oneOffs.excluded).toEqual([
+        expect.objectContaining({ transactionId: 'car', source: 'AUTO', amountMinor: 12_876_0000 }),
+      ]);
+      expect(result.warnings.map((w) => w.code)).toContain('ONE_OFF_EXCLUDED');
+      // Nothing of the car is spread over future months.
+      expect(transport(result)).toBe(0);
+      // History is untouched.
+      const may = engineInput.dataset.months.find((m) => m.month === '2026-05')!;
+      expect(may.values!.expensesByCategory.TRANSPORT).toBe(12_876_0000);
+    });
+
+    it('keeps it when the user says it is ordinary spending', () => {
+      const raw = rows([car()]);
+      const { transactions } = normalizeTransactions(raw, { timezone: 'UTC', overrides: new Map([['car', 'CONSUMPTION']]) });
+      const result = buildForecast({ ...input(raw), transactions });
+      expect(result.oneOffs.excluded).toEqual([]);
+      expect(transport(result)).toBeGreaterThan(0);
+    });
+
+    it('excludes a smaller purchase the user marked as one-off, and its refund', () => {
+      const sofa = tx('2026-09-10', 900, 'EXPENSE', { id: 'sofa', importId: 's1', description: 'SOFA SHOP', merchant: 'SOFA SHOP', category: 'SHOPPING' });
+      const refund = tx('2026-09-20', 100, 'INCOME', { id: 'sofa-refund', importId: 's1', description: 'Refund SOFA SHOP', merchant: 'SOFA SHOP', category: 'SHOPPING' });
+      const raw = rows([sofa, refund]);
+      const { transactions } = normalizeTransactions(raw, { timezone: 'UTC', overrides: new Map([['sofa', 'ONE_OFF']]) });
+      const result = buildForecast({ ...input(raw), transactions });
+      expect(result.oneOffs.excluded).toEqual([expect.objectContaining({ transactionId: 'sofa', source: 'USER' })]);
+      expect(result.months[0].categories.find((c) => c.category === 'SHOPPING')).toBeUndefined();
+    });
+  });
+
+  it('learns spending from the months after a clear change in its level', () => {
+    // Groceries doubled from June 2026.
+    // A different market each month, so this is not a recurring pattern.
+    const extra = monthRange('2026-06', '2026-11').map((month, i) =>
+      tx(`${month}-20`, 400, 'EXPENSE', { importId: 's1', description: `MARKET Z${'QRSTUV'[i]}`, merchant: `MARKET Z${'QRSTUV'[i]}`, category: 'GROCERIES' }),
+    );
+    const result = buildForecast(input(rows(extra)));
+    expect(result.spending.levelShift?.month).toBe('2026-06');
+    expect(result.spending.trainingFrom).toBe('2026-06');
+    expect(result.categories.find((c) => c.category === 'GROCERIES')!.trainingMonths).toBe(6);
+    expect(result.warnings.map((w) => w.code)).toContain('SPENDING_LEVEL_SHIFT');
+    // About 800 a month at Nov prices, not the 23-month average of ~500.
+    expect(result.months[0].categories.find((c) => c.category === 'GROCERIES')!.variableRealMinor).toBeGreaterThan(750_0000);
+  });
+
+  it('forecasts irregular taxes and transfers out of the account', () => {
+    const extra = [
+      // Irregular dates and amounts: not a recurring pattern.
+      ...[['2025-04-20', 520], ['2026-02-11', 90], ['2026-09-27', 340]].map(([day, amount]) =>
+        tx(day as string, amount as number, 'EXPENSE', { importId: 's1', description: 'AEAT modelo 130', merchant: 'AEAT', category: 'TAXES' }),
+      ),
+      ...monthRange('2025-01', '2026-11').map((month) =>
+        tx(`${month}-10`, 200, 'EXPENSE', { importId: 's1', description: `Transfer to Revolut ${month}`, category: 'TRANSFER' }),
+      ),
+    ];
+    const result = buildForecast(input(rows(extra)));
+    const first = result.months[0];
+    expect(result.sideFlows.taxes).not.toBeNull();
+    // Taxes reduce income, transfers move the balance only.
+    expect(first.variableIncomeMinor).toBeLessThan(0);
+    expect(first.otherCashFlowsMinor).toBe(-200_0000);
+    expect(first.liquidBalanceMinor).toBe(result.startingBalanceMinor! + first.savingsMinor - 200_0000);
   });
 
   it('does not change its inputs (29)', () => {
@@ -248,7 +322,34 @@ describe('buildForecast', () => {
     const codes = result.warnings.map((w) => w.code);
     expect(codes).toContain('HIGH_UNCERTAINTY_HORIZON');
     expect(codes).toContain('FORECAST_GAP');
-    // Origin 2026-11, first forecast month 2027-04: five steps ahead.
-    expect(result.months[0].step).toBe(5);
+    // Origin 2026-11, first forecast month 2027-03: four steps ahead.
+    expect(result.months[0].step).toBe(4);
+  });
+
+  it('forecasts the whole current month from the balance at the end of last month', () => {
+    const result = buildForecast(input(rows()));
+    expect(result.firstMonth).toBe('2026-12');
+    expect(result.months[0].step).toBe(1);
+    expect(result.warnings.map((w) => w.code)).not.toContain('FORECAST_GAP');
+    // Rent (1st) and salary (27th) both fall in December.
+    expect(result.months[0].fixedExpensesMinor).toBe(950_0000);
+    expect(result.months[0].fixedIncomeMinor).toBe(3500_0000);
+  });
+
+  it('moves a balance read during this month back to the end of last month', () => {
+    const december = [
+      tx('2026-12-01', 950, 'EXPENSE', { importId: 's2', description: 'RENT ACME', merchant: 'RENT ACME', category: 'HOUSING' }),
+      tx('2026-12-03', 30, 'EXPENSE', { importId: 's2', description: 'SHOP DEC', merchant: 'SHOP DEC', category: 'GROCERIES' }),
+    ];
+    const raw = [...rows(december), ...statementBounds('s2', '2026-12-01', '2026-12-10')];
+    const result = buildForecast(
+      input(raw, { startingBalance: { amountMinor: 9_020_0000, asOf: '2026-12-05' } }),
+    );
+    // 9,020 + 950 + 30 spent since Nov 30 (+ the €0.01 statement anchor of Dec 1).
+    expect(result.startingBalanceMinor).toBe(10_000_0100);
+    // The rent already paid on Dec 1 is counted once, at its actual amount.
+    const housing = result.months[0].categories.find((c) => c.category === 'HOUSING')!;
+    expect(housing.fixedMinor).toBe(950_0000);
+    expect(result.months[1].categories.find((c) => c.category === 'HOUSING')!.fixedMinor).toBe(950_0000);
   });
 });

@@ -12,6 +12,7 @@ import { formatMonth } from '@/lib/statistics/format';
 import { LoadError } from '../dashboard/load-error';
 import type { Horizon } from './forecasting';
 import { ChartTable, LineChart, type ChartBand, type ChartSeries } from './line-chart';
+import { OneOffsSection } from './one-offs';
 import { Assumptions, RunStatus, Section, Tile, Warnings } from './shared';
 
 /** History months shown before the forecast. */
@@ -61,11 +62,11 @@ export function OverviewTab({ currency, horizon }: { currency: string; horizon: 
       <Warnings warnings={run.warnings} />
 
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile label="Income next month" value={money(summary.nextMonthIncome)} hint={formatMonth(run.firstMonth)} />
-        <Tile label="Expenses next month" value={money(summary.nextMonthExpenses)} />
-        <Tile label="Savings next month" value={formatSignedMoney(summary.nextMonthSavings, currency)} />
+        <Tile label="Income this month" value={money(summary.nextMonthIncome)} hint={formatMonth(run.firstMonth)} />
+        <Tile label="Expenses this month" value={money(summary.nextMonthExpenses)} />
+        <Tile label="Savings this month" value={formatSignedMoney(summary.nextMonthSavings, currency)} />
         <Tile
-          label={`Savings, next ${Math.min(12, run.horizon)} months`}
+          label={`Savings, ${Math.min(12, run.horizon)} months from ${formatMonth(run.firstMonth)}`}
           value={formatSignedMoney(summary.annualSavings, currency)}
           hint={`Savings rate ${formatRate(summary.averageSavingsRate)}`}
         />
@@ -77,7 +78,7 @@ export function OverviewTab({ currency, horizon }: { currency: string; horizon: 
         <Tile
           label={`Balance in ${formatMonth(last.month)}`}
           value={formatOptionalMoney(summary.endBalance, currency)}
-          hint={summary.endBalance === null ? 'Set your balance in the settings below' : undefined}
+          hint={summary.endBalance === null ? 'Set your balance in Settings' : undefined}
         />
         <Tile
           label="In today’s money"
@@ -120,6 +121,8 @@ export function OverviewTab({ currency, horizon }: { currency: string; horizon: 
           <p className="text-sm">{run.income.explanation}</p>
         </Section>
       )}
+
+      <OneOffsSection run={run} currency={currency} />
 
       <Assumptions items={run.assumptions} />
     </div>
@@ -203,7 +206,7 @@ function RiskSection({ simulation, currency }: { simulation: SimulationDto; curr
             value={chance(simulation.risk.anyBelowMinimum)}
             hint={
               simulation.minimumBalance === null
-                ? 'Set a balance and a minimum in the settings below'
+                ? 'Set a balance and a minimum in Settings'
                 : `Minimum ${formatMoney(simulation.minimumBalance, currency)}`
             }
           />

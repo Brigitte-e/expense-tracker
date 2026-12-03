@@ -26,6 +26,16 @@ export const ForecastControllerHistoryResponseItem = zod.object({
 })
 export const ForecastControllerHistoryResponse = zod.array(ForecastControllerHistoryResponseItem)
 
+export const ForecastControllerSetOneOffParams = zod.object({
+  "transactionId": zod.string()
+})
+
+export const ForecastControllerSetOneOffBody = zod.object({
+  "oneOff": zod.boolean().describe('True leaves the purchase out of forecasts; false keeps it as ordinary spending')
+})
+
+export const ForecastControllerSetOneOffResponse = zod.void()
+
 export const ForecastControllerGetSettingsResponse = zod.object({
   "timezone": zod.string(),
   "inflationCountry": zod.string(),
@@ -190,6 +200,24 @@ export const ForecastControllerLatestResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),
@@ -315,6 +343,24 @@ export const ForecastControllerGenerateResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),
@@ -684,6 +730,24 @@ export const ForecastControllerCompareResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),
@@ -799,6 +863,24 @@ export const ForecastControllerCompareResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),
@@ -989,6 +1071,24 @@ export const ForecastControllerGetResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),
@@ -1109,6 +1209,24 @@ export const ForecastControllerCategoriesResponse = zod.object({
   "salaryPatterns": zod.array(zod.string()),
   "explanation": zod.string()
 }),
+  "oneOffs": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('Purchases left out of the spending models as one-offs (kept in history)'),
+  "largePurchases": zod.array(zod.object({
+  "transactionId": zod.uuid(),
+  "day": zod.string(),
+  "month": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().describe('Positive amount'),
+  "source": zod.enum(['AUTO', 'USER']).describe('AUTO: detected; USER: marked by the user')
+})).describe('The largest purchases still used for training, to review'),
   "assumptions": zod.array(zod.string()),
   "warnings": zod.array(zod.object({
   "code": zod.string(),

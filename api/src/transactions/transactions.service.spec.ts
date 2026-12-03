@@ -7,7 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { manualAccountId } from '../accounts/manual-account';
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { transactionHash } from './transaction-hash';
+import { statementHash, transactionHash } from './transaction-hash';
 import { TransactionsService } from './transactions.service';
 
 const userId = 'user-1';
@@ -559,6 +559,72 @@ describe('TransactionsService', () => {
     });
     expect(second).toEqual({ imported: 0, skipped: 1 });
     expect(Transaction.createAll).toHaveBeenCalledTimes(1);
+  });
+
+  describe('identical rows in one statement', () => {
+    const coffee = {
+      date: new Date(2026, 7, 20, 9, 0, 0),
+      description: 'Cafe Central',
+      amount: 1.5,
+      currency: 'EUR',
+      type: 'EXPENSE' as const,
+    };
+    const second = { ...coffee, date: new Date(2026, 7, 20, 16, 30, 0) };
+
+    beforeEach(() => {
+      Account.all.mockResolvedValue([]);
+      Transaction.createAll.mockReset().mockResolvedValue([]);
+    });
+
+    const inserted = () =>
+      Transaction.createAll.mock.calls.flatMap(
+        ([rows]) => rows as { transactionHash: string }[],
+      );
+
+    it('are all imported: two coffees on one day are two purchases', async () => {
+      Transaction.all.mockResolvedValue([]);
+      await expect(
+        service.createFromImport({
+          userId,
+          importId: 'import-1',
+          transactions: [coffee, second],
+        }),
+      ).resolves.toEqual({ imported: 2, skipped: 0 });
+      const hashes = inserted().map((row) => row.transactionHash);
+      expect(new Set(hashes).size).toBe(2);
+      // The first keeps the hash older imports gave it.
+      expect(hashes[0]).toBe(statementHash({ ...coffee, userId }));
+    });
+
+    it('adds only the missing ones when an older import kept one of them', async () => {
+      Transaction.all
+        .mockResolvedValueOnce([
+          { transactionHash: statementHash({ ...coffee, userId }) },
+        ])
+        .mockResolvedValueOnce([]);
+      await expect(
+        service.createFromImport({
+          userId,
+          importId: 'import-2',
+          transactions: [coffee, second],
+        }),
+      ).resolves.toEqual({ imported: 1, skipped: 1 });
+      expect(inserted()).toHaveLength(1);
+    });
+
+    it('are skipped together when the statement is imported again', async () => {
+      Transaction.all.mockResolvedValue([
+        { transactionHash: statementHash({ ...coffee, userId }) },
+        { transactionHash: statementHash({ ...coffee, userId, occurrence: 2 }) },
+      ]);
+      await expect(
+        service.createFromImport({
+          userId,
+          importId: 'import-3',
+          transactions: [coffee, second],
+        }),
+      ).resolves.toEqual({ imported: 0, skipped: 2 });
+    });
   });
 
   describe('transactions imported when they had an account', () => {

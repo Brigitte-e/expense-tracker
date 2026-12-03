@@ -16,6 +16,7 @@ const result = {
   assumptions: [],
   warnings: [],
   modeledPatterns: [],
+  oneOffs: { excluded: [], candidates: [] },
   startingBalanceMinor: null,
   scenarioDescriptions: [],
 };

@@ -39,6 +39,7 @@ import type {
   ScenarioBody,
   ScenarioComparisonDto,
   ScenarioDto,
+  SetOneOffBody,
   SimulateBody,
   SimulationDto,
   UpdateForecastSettingsBody
@@ -187,7 +188,75 @@ export function useForecastControllerHistory<TData = Awaited<ReturnType<typeof f
 
 
 
-export const getForecastControllerGetSettingsUrl = () => {
+export const getForecastControllerSetOneOffUrl = (transactionId: string,) => {
+
+
+
+
+  return `/forecast/one-offs/${transactionId}`
+}
+
+export const forecastControllerSetOneOff = async (transactionId: string,
+    setOneOffBody: SetOneOffBody, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getForecastControllerSetOneOffUrl(transactionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setOneOffBody)
+  }
+);}
+
+
+
+
+
+export const getForecastControllerSetOneOffMutationKey = () => ['forecastControllerSetOneOff'] as const;
+
+export const getForecastControllerSetOneOffMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSetOneOff>>, TError,ForecastControllerSetOneOffMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSetOneOff>>, TError,ForecastControllerSetOneOffMutationVariables, TContext> => {
+
+const mutationKey = getForecastControllerSetOneOffMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forecastControllerSetOneOff>>, ForecastControllerSetOneOffMutationVariables> = (props) => {
+          const {transactionId,data} = props ?? {};
+
+          return  forecastControllerSetOneOff(transactionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForecastControllerSetOneOffMutationResult = NonNullable<Awaited<ReturnType<typeof forecastControllerSetOneOff>>>
+    export type ForecastControllerSetOneOffMutationBody = SetOneOffBody
+    export type ForecastControllerSetOneOffMutationError = ErrorType<unknown>
+    export type ForecastControllerSetOneOffMutationVariables = {transactionId: string;data: SetOneOffBody}
+
+    export const useForecastControllerSetOneOff = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forecastControllerSetOneOff>>, TError,ForecastControllerSetOneOffMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forecastControllerSetOneOff>>,
+        TError,
+        ForecastControllerSetOneOffMutationVariables,
+        TContext
+      > => {
+      return useMutation(getForecastControllerSetOneOffMutationOptions(options), queryClient);
+    }
+    export const getForecastControllerGetSettingsUrl = () => {
 
 
 

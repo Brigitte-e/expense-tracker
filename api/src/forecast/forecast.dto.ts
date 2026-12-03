@@ -311,6 +311,34 @@ export class ForecastScenarioRefDto {
   descriptions: string[];
 }
 
+export class OneOffPurchaseDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  transactionId: string;
+
+  @ApiProperty({ type: String, example: '2026-05-24' })
+  day: string;
+
+  @ApiProperty({ type: String, example: '2026-05' })
+  month: string;
+
+  @ApiProperty({ type: String })
+  description: string;
+
+  @ApiProperty({ type: String })
+  category: string;
+
+  @ApiProperty({ type: Number, description: 'Positive amount' })
+  amount: number;
+
+  @ApiProperty({ type: String, enum: ['AUTO', 'USER'], description: 'AUTO: detected; USER: marked by the user' })
+  source: string;
+}
+
+export class SetOneOffBody {
+  @ApiProperty({ type: Boolean, description: 'True leaves the purchase out of forecasts; false keeps it as ordinary spending' })
+  oneOff: boolean;
+}
+
 export class ForecastRunDto {
   @ApiProperty({ type: String, nullable: true, description: 'Null for unsaved (comparison) forecasts' })
   id: string | null;
@@ -380,6 +408,18 @@ export class ForecastRunDto {
 
   @ApiProperty({ type: IncomeModelDto })
   income: IncomeModelDto;
+
+  @ApiProperty({
+    type: [OneOffPurchaseDto],
+    description: 'Purchases left out of the spending models as one-offs (kept in history)',
+  })
+  oneOffs: OneOffPurchaseDto[];
+
+  @ApiProperty({
+    type: [OneOffPurchaseDto],
+    description: 'The largest purchases still used for training, to review',
+  })
+  largePurchases: OneOffPurchaseDto[];
 
   @ApiProperty({ type: [String] })
   assumptions: string[];

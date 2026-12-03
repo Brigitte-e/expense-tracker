@@ -12,6 +12,7 @@ import type { ForecastRunDtoStatus } from './forecastRunDtoStatus';
 import type { ForecastScenarioRefDto } from './forecastScenarioRefDto';
 import type { ForecastSummaryDto } from './forecastSummaryDto';
 import type { IncomeModelDto } from './incomeModelDto';
+import type { OneOffPurchaseDto } from './oneOffPurchaseDto';
 import type { WarningDto } from './warningDto';
 
 export interface ForecastRunDto {
@@ -54,6 +55,10 @@ export interface ForecastRunDto {
   months: ForecastMonthDto[];
   categories: CategoryModelDto[];
   income: IncomeModelDto;
+  /** Purchases left out of the spending models as one-offs (kept in history) */
+  oneOffs: OneOffPurchaseDto[];
+  /** The largest purchases still used for training, to review */
+  largePurchases: OneOffPurchaseDto[];
   assumptions: string[];
   warnings: WarningDto[];
 }

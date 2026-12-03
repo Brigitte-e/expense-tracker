@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ModelEvaluation } from '../forecasting/core/backtest/backtest';
+import type { OneOffResult } from '../forecasting/core/oneoff/one-offs';
 import type { ForecastResult } from '../forecasting/core/projection/engine';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -22,6 +23,8 @@ export interface RunSummary {
   categories: Omit<ForecastResult['categories'][number], 'evaluations'>[];
   scenario: { key: string; name: string; base: string; descriptions: string[] };
   personalInflation: { month: string | null; yearOverYear: number | null; official: number | null; coverage: number };
+  /** Absent in runs stored before one-off detection. */
+  oneOffs?: Pick<OneOffResult, 'excluded' | 'candidates'>;
 }
 
 const INSERT_CHUNK = 500;

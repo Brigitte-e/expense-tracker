@@ -54,6 +54,9 @@ const PROMINENT = new Set([
   'STALE_INFLATION_DATA',
   'INFLATION_SYNC_FAILED',
   'MISSING_BALANCE',
+  'ONE_OFF_EXCLUDED',
+  'SPENDING_LEVEL_SHIFT',
+  'TOP_DOWN_SPENDING',
 ]);
 
 /** Data-quality warnings; the important ones first and always visible. */

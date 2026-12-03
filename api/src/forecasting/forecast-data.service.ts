@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CategoriesService } from '../categories/categories.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { aggregateMonthly, type MonthlyDataset } from './core/aggregate/monthly';
@@ -105,6 +109,50 @@ export class ForecastDataService {
       }),
       today: dayKeyInZone(now, settings.timezone),
     };
+  }
+
+  /**
+   * Marks an expense as a one-off purchase (left out of the data forecasts
+   * learn from) or, with `oneOff` false, as ordinary spending, which also
+   * stops it being detected as a one-off. Stored as the transaction's
+   * classification override; the transaction itself is not changed.
+   */
+  async setOneOff(
+    userId: string,
+    transactionId: string,
+    oneOff: boolean,
+  ): Promise<void> {
+    const { Transaction, TransactionClassificationOverride } =
+      this.prisma.client.orm.public;
+    const transaction = await Transaction.where({ id: transactionId, userId })
+      .select('id', 'type')
+      .first();
+    if (!transaction) {
+      throw new NotFoundException('Transaction not found');
+    }
+    if (transaction.type !== 'EXPENSE') {
+      throw new BadRequestException('Only expenses can be one-off purchases');
+    }
+
+    const kind: TransactionKind = oneOff ? 'ONE_OFF' : 'CONSUMPTION';
+    const existing = await TransactionClassificationOverride.where({
+      userId,
+      transactionId,
+    })
+      .select('id')
+      .first();
+    if (existing) {
+      await TransactionClassificationOverride.where({
+        id: existing.id,
+        userId,
+      }).update({ kind });
+    } else {
+      await TransactionClassificationOverride.create({
+        userId,
+        transactionId,
+        kind,
+      });
+    }
   }
 
   /** The monthly financial dataset for one currency. */

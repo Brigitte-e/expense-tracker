@@ -215,6 +215,8 @@ const ruleRegexes = KEYWORD_RULES.map((rule) => ({
 /** Category names with a fixed meaning for cash-flow analysis. */
 export const TRANSFER_CATEGORY = 'TRANSFER';
 export const SALARY_CATEGORY = 'SALARY';
+/** Normalized start of the fee rows the Revolut importer adds. */
+export const IMPORTED_FEE_PREFIX = 'REVOLUT FEE:';
 
 export interface ClassificationInput {
   description: string;
@@ -241,6 +243,12 @@ export function classifyTransaction(
 ): Classification {
   if (override) {
     return { kind: override, source: 'OVERRIDE' };
+  }
+
+  // Fee rows the statement importer splits off a transaction: the merchant
+  // text that follows must not reclassify them (e.g. as a transfer).
+  if (input.type === 'EXPENSE' && normalizeText(input.description).startsWith(IMPORTED_FEE_PREFIX)) {
+    return { kind: 'BANK_FEE', source: 'KEYWORD' };
   }
 
   const category = input.category.toUpperCase();

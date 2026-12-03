@@ -242,7 +242,7 @@ function matchRefunds(rows: NormalizedTransaction[], windowDays: number): number
     }
     const key = `${row.currency}|${row.merchantKey}`;
 
-    if (row.direction === 'OUTFLOW' && row.kind === 'CONSUMPTION') {
+    if (row.direction === 'OUTFLOW' && (row.kind === 'CONSUMPTION' || row.kind === 'ONE_OFF')) {
       if (row.merchantKey.length >= 3) {
         purchases.set(key, [...(purchases.get(key) ?? []), row]);
         remaining.set(row.id, row.amountMinor);

@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { addMonths, monthOfDay } from '../forecasting/core/calendar';
+import { monthOfDay } from '../forecasting/core/calendar';
 import { fingerprint } from '../forecasting/core/fingerprint';
 import { computePersonalInflation, type PersonalInflationResult } from '../forecasting/core/inflation/personal';
 import type { ResolvedPriceSeries } from '../forecasting/core/inflation/price-series';
 import { parseMinor } from '../forecasting/core/money';
-import { ALLOWED_HORIZONS, buildForecast, ENGINE_VERSION, type ForecastResult } from '../forecasting/core/projection/engine';
+import { ALLOWED_HORIZONS, buildForecast, ENGINE_VERSION, forecastStartMonth, type ForecastResult } from '../forecasting/core/projection/engine';
 import type { RecurringPattern } from '../forecasting/core/recurring/types';
 import { applyScenario, BUILT_IN_SCENARIOS, type ScenarioDefinition } from '../forecasting/core/scenario/scenario';
 import { InflationNormalizationService, type InflationContext } from '../inflation/inflation-normalization.service';
@@ -112,8 +112,8 @@ export class ForecastEngineService {
     assertHorizon(horizon);
     const { context } = prepared;
     const general = context.general.source === 'UNAVAILABLE' ? null : context.general;
-    // Forecasts start next month; overrides without a month apply from there.
-    const firstMonth = addMonths(monthOfDay(context.today), 1);
+    // Overrides without a month apply from the first forecast month.
+    const firstMonth = forecastStartMonth(context.today);
     const applied = applyScenario(scenario, prepared.patterns, {
       firstMonth,
       currency: context.currency,

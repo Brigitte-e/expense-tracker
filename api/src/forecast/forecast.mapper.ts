@@ -1,4 +1,5 @@
 import { minorToCents, parseMinor, roundRate } from '../forecasting/core/money';
+import type { OneOffPurchase } from '../forecasting/core/oneoff/one-offs';
 import type { CategoryMonthForecast, MonthForecast } from '../forecasting/core/projection/engine';
 
 /** The part of a month forecast that is stored (simulation inputs are not). */
@@ -16,6 +17,7 @@ import type {
   ForecastSettingsDto,
   ForecastSummaryDto,
   ModelEvaluationDto,
+  OneOffPurchaseDto,
   ScenarioComparisonDto,
   ScenarioDto,
 } from './forecast.dto';
@@ -165,8 +167,22 @@ function runDto(meta: RunMeta, months: StoredMonth[], summary: RunSummary): Fore
       salaryPatterns: summary.income.salaryPatterns,
       explanation: summary.income.explanation,
     },
+    oneOffs: (summary.oneOffs?.excluded ?? []).map(oneOffDto),
+    largePurchases: (summary.oneOffs?.candidates ?? []).map(oneOffDto),
     assumptions: summary.assumptions,
     warnings,
+  };
+}
+
+function oneOffDto(purchase: OneOffPurchase): OneOffPurchaseDto {
+  return {
+    transactionId: purchase.transactionId,
+    day: purchase.day,
+    month: purchase.month,
+    description: purchase.description,
+    category: purchase.category,
+    amount: cents(purchase.amountMinor),
+    source: purchase.source,
   };
 }
 

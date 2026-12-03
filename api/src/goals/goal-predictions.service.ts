@@ -1,10 +1,10 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import type { Warning } from '../forecasting/core/aggregate/monthly';
-import { addMonths, monthDiff, monthOfDay, type MonthKey } from '../forecasting/core/calendar';
+import { monthDiff, type MonthKey } from '../forecasting/core/calendar';
 import { fingerprint } from '../forecasting/core/fingerprint';
 import { analyzeGoals, type GoalAnalysis, type GoalSpec, type GoalStatus } from '../forecasting/core/goals/goals';
 import type { GoalSimulation, UncertaintyQuality } from '../forecasting/core/montecarlo/simulate';
-import { ALLOWED_HORIZONS, NON_CONSUMPTION_CATEGORY, type MonthForecast } from '../forecasting/core/projection/engine';
+import { ALLOWED_HORIZONS, forecastStartMonth, NON_CONSUMPTION_CATEGORY, type MonthForecast } from '../forecasting/core/projection/engine';
 import { BUILT_IN_SCENARIOS } from '../forecasting/core/scenario/scenario';
 import { ForecastEngineService } from '../forecast/forecast-engine.service';
 import { toJson } from '../forecast/forecast-runs.repository';
@@ -137,7 +137,7 @@ export class GoalPredictionsService {
     if (active.length === 0) return [];
     const specs = active.map(toGoalSpec);
     // Only used to pick a horizon long enough for every target date (UTC month is close enough).
-    const firstMonth = addMonths(monthOfDay(new Date().toISOString().slice(0, 10)), 1);
+    const firstMonth = forecastStartMonth(new Date().toISOString().slice(0, 10));
     const run = await this.forecasts.resolve(userId, { currency, horizon: horizonFor(specs, firstMonth), scenario: 'BASELINE' });
     const options = await this.simulations.settingsFor(userId, run, {});
     const goalsKey = fingerprint({ version: GOAL_PREDICTION_VERSION, simulation: SIMULATION_VERSION, specs, ...options });

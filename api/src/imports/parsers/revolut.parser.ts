@@ -9,6 +9,9 @@ import {
   toSignedTransaction,
 } from './spreadsheet';
 
+/** Description prefix of the expense row a Revolut fee becomes. */
+export const REVOLUT_FEE_PREFIX = 'Revolut fee: ';
+
 export class RevolutParser implements StatementParser {
   static readonly requiredHeaders = [
     'Type',
@@ -30,23 +33,42 @@ export class RevolutParser implements StatementParser {
     );
   }
 
+  /**
+   * A completed row, plus its fee as a separate expense. Revolut's `Amount`
+   * leaves the fee out, and the balance moves by both; a separate row keeps
+   * the transaction's own amount (and hash) as before.
+   */
   private toNormalizedTransaction(
     row: Record<string, string>,
-  ): NormalizedTransaction | null {
+  ): NormalizedTransaction[] {
     if (row.State !== 'COMPLETED') {
-      return null;
+      return [];
     }
 
     const date = parseDate(row['Completed Date'] || row['Started Date'] || '');
     if (!date) {
-      return null;
+      return [];
     }
 
-    return toSignedTransaction(
+    const currency = parseCurrency(row.Currency, row.Amount);
+    const transaction = toSignedTransaction(
       date,
       row.Description,
       parseAmount(row.Amount),
-      parseCurrency(row.Currency, row.Amount),
+      currency,
+    );
+    const fee = row.Fee ? Math.abs(parseAmount(row.Fee)) : 0;
+    const feeRow =
+      Number.isFinite(fee) && fee > 0
+        ? toSignedTransaction(
+            date,
+            `${REVOLUT_FEE_PREFIX}${row.Description}`,
+            -fee,
+            currency,
+          )
+        : null;
+    return [transaction, feeRow].filter(
+      (item): item is NormalizedTransaction => item !== null,
     );
   }
 }
