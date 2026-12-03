@@ -13,17 +13,11 @@ import {
   tooltipAlign,
 } from './chart-axes';
 import { LoadError } from './load-error';
-import {
-  type MonthRange,
-  type Preset,
-  RangeControls,
-  monthsBetween,
-  resolveRange,
-} from './period';
+import { type MonthRange, monthsBetween, resolveRange } from './period';
 
 /**
- * The categorical slots, in fixed order (see globals.css). Past seven
- * categories, the rest fold into "Other" in the last slot.
+ * The categorical slots, in fixed order (see globals.css). Past eight
+ * categories they repeat, with dashed lines (see rankSeries).
  */
 const COLORS = [
   '#257de0',
@@ -37,7 +31,7 @@ const COLORS = [
   // The light values double as fallbacks; globals.css swaps in dark ones.
 ].map((light, index) => `var(--chart-${index + 1}, ${light})`);
 
-/** The category the classifier falls back to; it shares the "Other" line. */
+/** The category the classifier falls back to. */
 const OTHER = 'OTHER';
 
 type Series = {
@@ -45,6 +39,8 @@ type Series = {
   label: string;
   /** A CSS color. */
   color: string;
+  /** Colors repeat past eight categories; the repeats are dashed. */
+  dashed: boolean;
 };
 
 /** One month: the amount per series key. */
@@ -52,9 +48,14 @@ type MonthPoint = { month: string; amounts: Record<string, number> };
 
 type Money = (value: number) => string;
 
-export function CategoryTrend({ currency }: { currency: string }) {
-  const [preset, setPreset] = useState<Preset>('12');
-  const [custom, setCustom] = useState<MonthRange>();
+export function CategoryTrend({
+  currency,
+  period,
+}: {
+  currency: string;
+  /** The months to show, from the page's period picker. */
+  period: MonthRange | undefined;
+}) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const { data, error, refetch, isFetching, isPlaceholderData } =
     useStatisticsControllerMonthlyByCategory(
@@ -100,7 +101,8 @@ export function CategoryTrend({ currency }: { currency: string }) {
       return <p className="text-zinc-500">No expenses yet.</p>;
     }
 
-    const range = resolveRange(preset, custom, data);
+    // Until the page has worked out the period, show everything.
+    const range = period ?? resolveRange('all', undefined, data);
     const months = monthPoints(data, series, range);
     if (!months.some(({ amounts }) => Object.values(amounts).some(Boolean))) {
       return <p className="text-zinc-500">No expenses in this period.</p>;
@@ -138,19 +140,6 @@ export function CategoryTrend({ currency }: { currency: string }) {
         Spending by category over time{' '}
         <span className="font-normal text-zinc-500">({currency})</span>
       </h2>
-      <RangeControls
-        preset={preset}
-        custom={custom}
-        rows={data}
-        onPresetChange={(next) => {
-          // Start a custom range from what's on screen.
-          if (next === 'custom' && data?.length) {
-            setCustom(resolveRange(preset, custom, data));
-          }
-          setPreset(next);
-        }}
-        onCustomChange={setCustom}
-      />
       {series.length > 0 && (
         <Legend series={series} hidden={hidden} onToggle={toggle} />
       )}
@@ -174,7 +163,7 @@ function Legend({
       aria-label="Categories"
       className="flex flex-wrap gap-x-1 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400"
     >
-      {series.map(({ key, label, color }) => {
+      {series.map(({ key, label, color, dashed }) => {
         const shown = !hidden.has(key);
         return (
           <li key={key}>
@@ -186,8 +175,8 @@ function Legend({
             >
               <span
                 aria-hidden
-                className="h-0.5 w-3 rounded-full"
-                style={{ backgroundColor: color }}
+                className={`w-3 border-t-2 ${dashed ? 'border-dashed' : 'rounded-full'}`}
+                style={{ borderColor: color }}
               />
               {label}
             </button>
@@ -240,7 +229,7 @@ function Plot({
               strokeWidth={1}
             />
           )}
-          {series.map(({ key, color }) => (
+          {series.map(({ key, color, dashed }) => (
             <polyline
               key={key}
               points={months
@@ -251,6 +240,7 @@ function Plot({
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
+              strokeDasharray={dashed ? '4 3' : undefined}
               style={{ stroke: color }}
             />
           ))}
@@ -419,35 +409,26 @@ function TrendTable({
 }
 
 /**
- * Categories by all-time spending, largest first. Up to seven get a line of
- * their own; the rest, and the classifier's own "Other", share the last one.
+ * Every category, by all-time spending, largest first, with the classifier's
+ * "Other" last. Past the eight colors they repeat, drawn dashed.
  */
 function rankSeries(rows: MonthlyCategoryStatisticDto[]): Series[] {
   const totals = new Map<string, number>();
   for (const { category, amount } of rows) {
     totals.set(category, (totals.get(category) ?? 0) + amount);
   }
-  const named = [...totals]
+  const ranked = [...totals]
     .filter(([category]) => category !== OTHER)
     .sort(([, left], [, right]) => right - left)
     .map(([category]) => category);
+  if (totals.has(OTHER)) ranked.push(OTHER);
 
-  const fitsAll = named.length <= COLORS.length && !totals.has(OTHER);
-  const own = fitsAll ? named : named.slice(0, COLORS.length - 1);
-  const series: Series[] = own.map((category, index) => ({
+  return ranked.map((category, index) => ({
     key: category,
     label: formatEnum(category),
-    color: COLORS[index],
+    color: COLORS[index % COLORS.length],
+    dashed: index >= COLORS.length,
   }));
-
-  if (!fitsAll) {
-    series.push({
-      key: OTHER,
-      label: formatEnum(OTHER),
-      color: COLORS[COLORS.length - 1],
-    });
-  }
-  return series;
 }
 
 /** Every month in the range, with each series' amount (zero when none). */
@@ -456,7 +437,6 @@ function monthPoints(
   series: Series[],
   range: MonthRange,
 ): MonthPoint[] {
-  const keys = new Set(series.map(({ key }) => key));
   const byMonth = new Map<string, Record<string, number>>();
 
   for (const month of monthsBetween(range.from, range.to)) {
@@ -465,8 +445,7 @@ function monthPoints(
   for (const { month, category, amount } of rows) {
     const amounts = byMonth.get(month);
     if (!amounts) continue;
-    const key = keys.has(category) ? category : OTHER;
-    amounts[key] += amount;
+    amounts[category] += amount;
   }
 
   return [...byMonth].map(([month, amounts]) => ({

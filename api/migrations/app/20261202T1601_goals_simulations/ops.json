@@ -1,0 +1,741 @@
+[
+  {
+    "id": "table.financial_goal_predictions",
+    "label": "Create table \"financial_goal_predictions\"",
+    "summary": "Creates table \"financial_goal_predictions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"financial_goal_predictions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"financial_goal_predictions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"financial_goal_predictions\"",
+        "sql": "CREATE TABLE \"public\".\"financial_goal_predictions\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"expectedCompletionMonth\" text,\n  \"goalId\" uuid NOT NULL,\n  \"goalsKey\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"probability\" float8,\n  \"result\" jsonb NOT NULL,\n  \"runId\" uuid NOT NULL,\n  \"status\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"financial_goal_predictions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"financial_goal_predictions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.financial_goals",
+    "label": "Create table \"financial_goals\"",
+    "summary": "Creates table \"financial_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "financial_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"financial_goals\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"financial_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"financial_goals\"",
+        "sql": "CREATE TABLE \"public\".\"financial_goals\" (\n  \"allocatedAmount\" numeric(19,4) NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"currency\" text NOT NULL,\n  \"fundingRule\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"inflationAdjusted\" bool DEFAULT true NOT NULL,\n  \"monthlyContribution\" numeric(19,4),\n  \"name\" text NOT NULL,\n  \"priority\" int4 NOT NULL,\n  \"status\" text NOT NULL,\n  \"targetAmount\" numeric(19,4) NOT NULL,\n  \"targetDate\" text,\n  \"type\" text NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"financial_goals\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"financial_goals\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.forecast_simulations",
+    "label": "Create table \"forecast_simulations\"",
+    "summary": "Creates table \"forecast_simulations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_simulations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_simulations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_simulations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_simulations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_simulations\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_simulations\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"quality\" text NOT NULL,\n  \"residualMonths\" int4 NOT NULL,\n  \"result\" jsonb NOT NULL,\n  \"runId\" uuid NOT NULL,\n  \"seed\" int4 NOT NULL,\n  \"settingsKey\" text NOT NULL,\n  \"simulations\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_simulations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_simulations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_simulations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.financial_goal_predictions.financial_goal_predictions_identity_key",
+    "label": "Add unique constraint on \"financial_goal_predictions\" (goalId, runId, goalsKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "financial_goal_predictions_identity_key",
+        "table": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"financial_goal_predictions_identity_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_identity_key",
+          "public",
+          "\"public\".\"financial_goal_predictions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"financial_goal_predictions_identity_key\" on \"financial_goal_predictions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"financial_goal_predictions_identity_key\"",
+        "sql": "ALTER TABLE \"public\".\"financial_goal_predictions\" ADD CONSTRAINT \"financial_goal_predictions_identity_key\" UNIQUE (\"goalId\", \"runId\", \"goalsKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"financial_goal_predictions_identity_key\" exists on (goalId, runId, goalsKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_identity_key",
+          "public",
+          "\"public\".\"financial_goal_predictions\"",
+          "u",
+          "[\"goalId\",\"runId\",\"goalsKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.financial_goals.financial_goals_userId_name_key",
+    "label": "Add unique constraint on \"financial_goals\" (userId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "financial_goals_userId_name_key",
+        "table": "financial_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"financial_goals_userId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "financial_goals_userId_name_key",
+          "public",
+          "\"public\".\"financial_goals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"financial_goals_userId_name_key\" on \"financial_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"financial_goals_userId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"financial_goals\" ADD CONSTRAINT \"financial_goals_userId_name_key\" UNIQUE (\"userId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"financial_goals_userId_name_key\" exists on (userId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "financial_goals_userId_name_key",
+          "public",
+          "\"public\".\"financial_goals\"",
+          "u",
+          "[\"userId\",\"name\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_simulations.forecast_simulations_identity_key",
+    "label": "Add unique constraint on \"forecast_simulations\" (runId, settingsKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_simulations_identity_key",
+        "table": "forecast_simulations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_simulations_identity_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_simulations_identity_key",
+          "public",
+          "\"public\".\"forecast_simulations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_simulations_identity_key\" on \"forecast_simulations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_simulations_identity_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_simulations\" ADD CONSTRAINT \"forecast_simulations_identity_key\" UNIQUE (\"runId\", \"settingsKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_simulations_identity_key\" exists on (runId, settingsKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_simulations_identity_key",
+          "public",
+          "\"public\".\"forecast_simulations\"",
+          "u",
+          "[\"runId\",\"settingsKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.financial_goal_predictions.financial_goal_predictions_goalId_idx_8733343e",
+    "label": "Create index \"financial_goal_predictions_goalId_idx_8733343e\" on \"financial_goal_predictions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "financial_goal_predictions_goalId_idx_8733343e",
+        "table": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"financial_goal_predictions_goalId_idx_8733343e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions_goalId_idx_8733343e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"financial_goal_predictions_goalId_idx_8733343e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"financial_goal_predictions_goalId_idx_8733343e\"",
+        "sql": "CREATE INDEX \"financial_goal_predictions_goalId_idx_8733343e\" ON \"public\".\"financial_goal_predictions\" (\"goalId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"financial_goal_predictions_goalId_idx_8733343e\" exists on \"financial_goal_predictions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions_goalId_idx_8733343e\"",
+          "i",
+          "I",
+          "\"public\".\"financial_goal_predictions\"",
+          "btree",
+          "[\"goalId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.financial_goal_predictions.financial_goal_predictions_runId_idx_a6016437",
+    "label": "Create index \"financial_goal_predictions_runId_idx_a6016437\" on \"financial_goal_predictions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "financial_goal_predictions_runId_idx_a6016437",
+        "table": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"financial_goal_predictions_runId_idx_a6016437\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions_runId_idx_a6016437\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"financial_goal_predictions_runId_idx_a6016437\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"financial_goal_predictions_runId_idx_a6016437\"",
+        "sql": "CREATE INDEX \"financial_goal_predictions_runId_idx_a6016437\" ON \"public\".\"financial_goal_predictions\" (\"runId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"financial_goal_predictions_runId_idx_a6016437\" exists on \"financial_goal_predictions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goal_predictions_runId_idx_a6016437\"",
+          "i",
+          "I",
+          "\"public\".\"financial_goal_predictions\"",
+          "btree",
+          "[\"runId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.financial_goals.financial_goals_userId_currency_idx_65df6407",
+    "label": "Create index \"financial_goals_userId_currency_idx_65df6407\" on \"financial_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "financial_goals_userId_currency_idx_65df6407",
+        "table": "financial_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"financial_goals_userId_currency_idx_65df6407\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals_userId_currency_idx_65df6407\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"financial_goals_userId_currency_idx_65df6407\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"financial_goals_userId_currency_idx_65df6407\"",
+        "sql": "CREATE INDEX \"financial_goals_userId_currency_idx_65df6407\" ON \"public\".\"financial_goals\" (\"userId\", \"currency\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"financial_goals_userId_currency_idx_65df6407\" exists on \"financial_goals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals_userId_currency_idx_65df6407\"",
+          "i",
+          "I",
+          "\"public\".\"financial_goals\"",
+          "btree",
+          "[\"userId\",\"currency\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.financial_goals.financial_goals_userId_idx_a489d58a",
+    "label": "Create index \"financial_goals_userId_idx_a489d58a\" on \"financial_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "financial_goals_userId_idx_a489d58a",
+        "table": "financial_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"financial_goals_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"financial_goals_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"financial_goals_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"financial_goals_userId_idx_a489d58a\" ON \"public\".\"financial_goals\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"financial_goals_userId_idx_a489d58a\" exists on \"financial_goals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"financial_goals_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"financial_goals\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_simulations.forecast_simulations_runId_idx_a6016437",
+    "label": "Create index \"forecast_simulations_runId_idx_a6016437\" on \"forecast_simulations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_simulations_runId_idx_a6016437",
+        "table": "forecast_simulations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_simulations_runId_idx_a6016437\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_simulations_runId_idx_a6016437\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_simulations_runId_idx_a6016437\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_simulations_runId_idx_a6016437\"",
+        "sql": "CREATE INDEX \"forecast_simulations_runId_idx_a6016437\" ON \"public\".\"forecast_simulations\" (\"runId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_simulations_runId_idx_a6016437\" exists on \"forecast_simulations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_simulations_runId_idx_a6016437\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_simulations\"",
+          "btree",
+          "[\"runId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.financial_goal_predictions.financial_goal_predictions_goalId_fkey",
+    "label": "Add foreign key \"financial_goal_predictions_goalId_fkey\" on \"financial_goal_predictions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "financial_goal_predictions_goalId_fkey",
+        "table": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"financial_goal_predictions_goalId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_goalId_fkey",
+          "public",
+          "\"public\".\"financial_goal_predictions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"financial_goal_predictions_goalId_fkey\" on \"financial_goal_predictions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"financial_goal_predictions_goalId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"financial_goal_predictions\"\nADD CONSTRAINT \"financial_goal_predictions_goalId_fkey\"\nFOREIGN KEY (\"goalId\")\nREFERENCES \"public\".\"financial_goals\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"financial_goal_predictions_goalId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_goalId_fkey",
+          "public",
+          "\"public\".\"financial_goal_predictions\"",
+          "f",
+          "[\"goalId\"]",
+          "\"public\".\"financial_goals\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.financial_goal_predictions.financial_goal_predictions_runId_fkey",
+    "label": "Add foreign key \"financial_goal_predictions_runId_fkey\" on \"financial_goal_predictions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "financial_goal_predictions_runId_fkey",
+        "table": "financial_goal_predictions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"financial_goal_predictions_runId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_runId_fkey",
+          "public",
+          "\"public\".\"financial_goal_predictions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"financial_goal_predictions_runId_fkey\" on \"financial_goal_predictions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"financial_goal_predictions_runId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"financial_goal_predictions\"\nADD CONSTRAINT \"financial_goal_predictions_runId_fkey\"\nFOREIGN KEY (\"runId\")\nREFERENCES \"public\".\"forecast_runs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"financial_goal_predictions_runId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "financial_goal_predictions_runId_fkey",
+          "public",
+          "\"public\".\"financial_goal_predictions\"",
+          "f",
+          "[\"runId\"]",
+          "\"public\".\"forecast_runs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.financial_goals.financial_goals_userId_fkey",
+    "label": "Add foreign key \"financial_goals_userId_fkey\" on \"financial_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "financial_goals_userId_fkey",
+        "table": "financial_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"financial_goals_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "financial_goals_userId_fkey",
+          "public",
+          "\"public\".\"financial_goals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"financial_goals_userId_fkey\" on \"financial_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"financial_goals_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"financial_goals\"\nADD CONSTRAINT \"financial_goals_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"financial_goals_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "financial_goals_userId_fkey",
+          "public",
+          "\"public\".\"financial_goals\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_simulations.forecast_simulations_runId_fkey",
+    "label": "Add foreign key \"forecast_simulations_runId_fkey\" on \"forecast_simulations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_simulations_runId_fkey",
+        "table": "forecast_simulations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_simulations_runId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_simulations_runId_fkey",
+          "public",
+          "\"public\".\"forecast_simulations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_simulations_runId_fkey\" on \"forecast_simulations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_simulations_runId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_simulations\"\nADD CONSTRAINT \"forecast_simulations_runId_fkey\"\nFOREIGN KEY (\"runId\")\nREFERENCES \"public\".\"forecast_runs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_simulations_runId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_simulations_runId_fkey",
+          "public",
+          "\"public\".\"forecast_simulations\"",
+          "f",
+          "[\"runId\"]",
+          "\"public\".\"forecast_runs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]
