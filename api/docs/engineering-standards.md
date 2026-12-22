@@ -88,7 +88,7 @@ Bank parsers belong under `src/imports/parsers/`. Do not mix raw parsing, catego
 
 Each user has their own category list. Registration prepopulates it with the defaults (`DEFAULT_CATEGORIES`), and an import adds the statement's categories that are missing, with low-priority rules for their descriptions. `GET /categories` returns the list with its rules. A transaction stores a `categoryId` only when the user chooses one; otherwise the rules decide, and clients render it from this list. The defaults are:
 
-`GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `BEAUTY`, `EDUCATION`, `HOUSING`, `SUBSCRIPTIONS`, `SALARY`, `TRANSFER`, `OTHER`
+`GROCERIES`, `RESTAURANTS`, `TRANSPORT`, `SHOPPING`, `ENTERTAINMENT`, `HEALTH`, `BEAUTY`, `EDUCATION`, `HOUSING`, `SUBSCRIPTIONS`, `TAXES`, `SALARY`, `TRANSFER`, `OTHER`
 
 Keep category names aligned with the contract and seed data. Match rules case-insensitively against description substrings and sort rules by descending priority, then longest pattern, then alphabetically. Seed rules live in `src/categories/category-rules.ts`.
 

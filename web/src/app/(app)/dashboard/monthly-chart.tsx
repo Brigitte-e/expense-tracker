@@ -17,13 +17,7 @@ import {
   tooltipAlign,
 } from './chart-axes';
 import { LoadError } from './load-error';
-import {
-  type MonthRange,
-  type Preset,
-  RangeControls,
-  monthsBetween,
-  resolveRange,
-} from './period';
+import { type MonthRange, monthsBetween, resolveRange } from './period';
 
 const SERIES = [
   { key: 'income', label: 'Income', color: 'bg-chart-income' },
@@ -32,9 +26,14 @@ const SERIES = [
 
 type Money = (value: number) => string;
 
-export function MonthlyChart({ currency }: { currency: string }) {
-  const [preset, setPreset] = useState<Preset>('12');
-  const [custom, setCustom] = useState<MonthRange>();
+export function MonthlyChart({
+  currency,
+  period,
+}: {
+  currency: string;
+  /** The months to show, from the page's period picker. */
+  period: MonthRange | undefined;
+}) {
   const { data, error, refetch, isFetching, isPlaceholderData } =
     useStatisticsControllerMonthly(
       { currency },
@@ -67,7 +66,8 @@ export function MonthlyChart({ currency }: { currency: string }) {
       return <p className="text-zinc-500">No transactions yet.</p>;
     }
 
-    const range = resolveRange(preset, custom, data);
+    // Until the page has worked out the period, show everything.
+    const range = period ?? resolveRange('all', undefined, data);
     const months = monthsBetween(range.from, range.to).map(
       (month) =>
         data.find((row) => row.month === month) ?? {
@@ -113,19 +113,6 @@ export function MonthlyChart({ currency }: { currency: string }) {
         </h2>
         <Legend />
       </header>
-      <RangeControls
-        preset={preset}
-        custom={custom}
-        rows={data}
-        onPresetChange={(next) => {
-          // Start a custom range from what's on screen.
-          if (next === 'custom' && data?.length) {
-            setCustom(resolveRange(preset, custom, data));
-          }
-          setPreset(next);
-        }}
-        onCustomChange={setCustom}
-      />
       {renderBody()}
     </section>
   );

@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { formatMonth } from '@/lib/statistics/format';
 
-// The period picker the month-by-month charts share.
+// The dashboard's period picker, shared by every panel on the page.
 
 const PRESETS = [
   { value: '3', label: 'Last 3 months' },
@@ -23,7 +23,7 @@ export type MonthRange = { from: string; to: string };
 type MonthRow = { month: string };
 
 const selectClass =
-  'h-[34px] rounded-md border border-zinc-300 bg-background px-2 text-sm outline-none focus:border-foreground dark:border-zinc-700';
+  'h-[38px] rounded-md border border-zinc-300 bg-background px-3 text-sm outline-none focus:border-foreground dark:border-zinc-700';
 
 export function RangeControls({
   preset,
@@ -172,4 +172,17 @@ export function monthsBetween(from: string, to: string): string[] {
     months.push(month);
   }
   return months;
+}
+
+/** Whether a 'YYYY-MM' month falls in the range (no range: every month). */
+export function inRange(month: string, range: MonthRange | undefined) {
+  return !range || (range.from <= month && month <= range.to);
+}
+
+/** The range as the inclusive dates the transactions list filters on. */
+export function rangeDates({ from, to }: MonthRange) {
+  const lastDay = new Date(
+    Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)), 0),
+  );
+  return { from: `${from}-01`, to: lastDay.toISOString().slice(0, 10) };
 }

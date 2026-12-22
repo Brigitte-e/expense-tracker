@@ -12,6 +12,7 @@ export const DEFAULT_CATEGORIES = [
   'EDUCATION',
   'HOUSING',
   'SUBSCRIPTIONS',
+  'TAXES',
   'SALARY',
   'TRANSFER',
   'OTHER',
@@ -43,6 +44,9 @@ export const SEED_CATEGORY_RULES: CategoryRuleMatch[] = [
   { pattern: 'CABIFY', category: 'TRANSPORT', priority: 0 },
   { pattern: 'METRO', category: 'TRANSPORT', priority: 0 },
   { pattern: 'SALARY', category: 'SALARY', priority: 0 },
+  // Spain's tax agency, as it appears on bank statements.
+  { pattern: 'AGENCIA TRIBUTARIA', category: 'TAXES', priority: 0 },
+  { pattern: 'AEAT', category: 'TAXES', priority: 0 },
   { pattern: 'NETFLIX', category: 'SUBSCRIPTIONS', priority: 0 },
   { pattern: 'SEPHORA', category: 'BEAUTY', priority: 0 },
   { pattern: 'DRUNI', category: 'BEAUTY', priority: 0 },

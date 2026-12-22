@@ -33,6 +33,14 @@ model User {
   imports       Import[]
   transactions  Transaction[]
 
+  forecastSettings        ForecastSettings?
+  classificationOverrides TransactionClassificationOverride[]
+  inflationMappings       InflationCategoryMapping[]
+  recurringPatterns       RecurringPattern[]
+  forecastRuns            ForecastRun[]
+  forecastScenarios       ForecastScenario[]
+  financialGoals          FinancialGoal[]
+
   @@map("users")
 }
 
@@ -115,8 +123,371 @@ model Transaction {
   category Category? @relation(fields: [categoryId], references: [id])
   import   Import?  @relation(fields: [importId], references: [id])
 
+  classificationOverrides TransactionClassificationOverride[]
+
   @@index([userId, date])
   @@index([categoryId])
   @@check(expression: sql`amount > 0`, name: "transaction_amount_positive")
   @@map("transactions")
+}
+
+// Per-user forecasting preferences. Absent means the documented defaults.
+model ForecastSettings {
+  id               Uuid              @id @onCreate(uuid())
+  // IANA zone used to bucket transactions into calendar months.
+  timezone         String            @default("Europe/Madrid")
+  // ISO country whose official inflation applies to the user's EUR spending.
+  inflationCountry String            @default("ES")
+  defaultHorizon   Int               @default(12)
+  // { [currency]: annual rate as a fraction }, used where no official series exists.
+  manualInflation  Jsonb?
+  // { [currency]: { amount: string, asOf: 'YYYY-MM-DD' } }
+  startingBalances Jsonb?
+  simulations      Int               @default(10000)
+  createdAt        TimestamptzString @default(now())
+  updatedAt        TimestamptzString @default(now())
+
+  userId Uuid @unique
+  user   User @relation(fields: [userId], references: [id])
+
+  @@map("forecast_settings")
+}
+
+// A user's correction of how a transaction counts in cash-flow analysis
+// (for example: this TRANSFER is really rent). Transactions stay untouched.
+model TransactionClassificationOverride {
+  id        Uuid              @id @onCreate(uuid())
+  kind      String
+  createdAt TimestamptzString @default(now())
+
+  userId        Uuid
+  transactionId Uuid
+  user          User        @relation(fields: [userId], references: [id])
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, transactionId])
+  @@index([transactionId])
+  @@map("transaction_classification_overrides")
+}
+
+// Official price statistics. Public data, shared by all users.
+// Rates are fractions (0.03 = 3%); indices keep the published base.
+model InflationObservation {
+  id          Uuid              @id @onCreate(uuid())
+  source      String
+  dataset     String
+  country     String
+  coicop      String
+  // 'YYYY-MM'
+  period      String
+  indexValue  Float8?
+  // Published index unit, e.g. 'I25' (2025=100).
+  indexBase   String
+  annualRate  Float8?
+  monthlyRate Float8?
+  // Provider flag, e.g. 'e' (estimated) or 'p' (provisional).
+  status      String?
+  // Incremented whenever the provider revises a stored value.
+  revision    Int               @default(1)
+  retrievedAt TimestamptzString
+  // Last time the provider published a change to the dataset.
+  publishedAt String?
+
+  @@unique([dataset, country, coicop, period])
+  @@index([country, coicop])
+  @@map("inflation_observations")
+}
+
+model InflationSyncState {
+  id               Uuid               @id @onCreate(uuid())
+  source           String
+  country          String
+  lastAttemptAt    TimestamptzString
+  lastSuccessAt    TimestamptzString?
+  lastError        String?
+  latestPeriod     String?
+  publishedAt      String?
+  observationCount Int                @default(0)
+
+  @@unique([source, country])
+  @@map("inflation_sync_state")
+}
+
+// A user's choice of official price index for one of their categories.
+// Without a row the default mapping applies.
+model InflationCategoryMapping {
+  id           Uuid              @id @onCreate(uuid())
+  categoryName String
+  // ECOICOP code such as 'CP01' or 'CP0451'; null with excluded = false
+  // means "use the general index".
+  coicop       String?
+  // True for categories that are not consumption (no inflation applied).
+  excluded     Boolean           @default(false)
+  createdAt    TimestamptzString @default(now())
+  updatedAt    TimestamptzString @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, categoryName])
+  @@map("inflation_category_mappings")
+}
+
+// A user's decision about a recurring payment, or a manually created one.
+// Detection itself is recomputed from transactions; this keeps what the
+// user confirmed, rejected or changed.
+model RecurringPattern {
+  id               Uuid              @id @onCreate(uuid())
+  // Detection key (hash of currency, direction and merchant), or 'manual-<id>'.
+  key              String
+  currency         String
+  // 'INFLOW' or 'OUTFLOW'
+  direction        String
+  label            String
+  category         String
+  // Transaction kind, e.g. 'CONSUMPTION', 'SALARY', 'LOAN_PRINCIPAL'.
+  kind             String
+  // 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL'
+  frequency        String?
+  // 'DETECTED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'MANUAL'
+  status           String
+  // 'FIXED' or 'VARIABLE'; null keeps the detected value.
+  amountType       String?
+  // Expected amount per payment; null keeps the detected amount.
+  amount           NumericString(19, 4)?
+  anchorDay        Int?
+  // 'YYYY-MM-DD': next expected payment; null keeps the detected date.
+  nextDate         String?
+  // 'YYYY-MM-DD': no payments after this day (cancellations).
+  endDate          String?
+  // [{ effectiveMonth: 'YYYY-MM', amount: '33.0000' }]: known future price changes.
+  scheduledChanges Jsonb?
+  // Treat this income as salary.
+  isSalary         Boolean?
+  createdAt        TimestamptzString @default(now())
+  updatedAt        TimestamptzString @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, key])
+  @@map("recurring_patterns")
+}
+
+// A saved what-if scenario: an inflation base plus a list of overrides.
+model ForecastScenario {
+  id          Uuid              @id @onCreate(uuid())
+  name        String
+  description String?
+  // 'OPTIMISTIC' | 'BASELINE' | 'PESSIMISTIC'
+  base        String
+  // ScenarioOverride[] (see forecasting/core/scenario/scenario.ts)
+  overrides   Jsonb
+  createdAt   TimestamptzString @default(now())
+  updatedAt   TimestamptzString @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, name])
+  @@map("forecast_scenarios")
+}
+
+// One forecast computation, kept for history and reproducibility.
+// Money columns hold amounts in the run's currency.
+model ForecastRun {
+  id              Uuid               @id @onCreate(uuid())
+  currency        String
+  // 'BASELINE' | 'OPTIMISTIC' | 'PESSIMISTIC' or a ForecastScenario id
+  scenarioKey     String
+  scenarioName    String
+  // 'PENDING' | 'RUNNING' | 'COMPLETED' | 'STALE' | 'FAILED'
+  status          String
+  // sha256 of every input that affects the result
+  fingerprint     String
+  horizon         Int
+  // 'YYYY-MM-DD' the run was computed for, in the user's timezone
+  asOf            String
+  firstMonth      String
+  origin          String?
+  referenceMonth  String?
+  trainingFrom    String?
+  trainingTo      String?
+  trainingMonths  Int                @default(0)
+  dataQuality     String
+  modelVersion    String
+  country         String
+  // Settings, inflation versions, scenario overrides and seed used.
+  inputs          Jsonb
+  // Assumptions, warnings, income model, category model summaries.
+  summary         Jsonb?
+  error           String?
+  createdAt       TimestamptzString  @default(now())
+  completedAt     TimestamptzString?
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  monthlyValues    ForecastMonthlyValue[]
+  categoryValues   ForecastCategoryValue[]
+  modelEvaluations ForecastModelEvaluation[]
+  simulations      ForecastSimulation[]
+  goalPredictions  FinancialGoalPrediction[]
+
+  @@unique([userId, currency, scenarioKey, horizon, fingerprint], map: "forecast_runs_identity_key")
+  @@index([userId, currency, scenarioKey, createdAt], map: "forecast_runs_lookup_idx")
+  @@map("forecast_runs")
+}
+
+model ForecastMonthlyValue {
+  id                         Uuid                  @id @onCreate(uuid())
+  month                      String
+  step                       Int
+  income                     NumericString(19, 4)
+  fixedIncome                NumericString(19, 4)
+  variableIncome             NumericString(19, 4)
+  oneTimeIncome              NumericString(19, 4)
+  expenses                   NumericString(19, 4)
+  fixedExpenses              NumericString(19, 4)
+  variableExpenses           NumericString(19, 4)
+  expensesWithoutInflation   NumericString(19, 4)
+  inflationImpact            NumericString(19, 4)
+  savings                    NumericString(19, 4)
+  savingsRate                Float8?
+  accumulatedSavings         NumericString(19, 4)
+  otherCashFlows             NumericString(19, 4)
+  netCashFlow                NumericString(19, 4)
+  liquidBalance              NumericString(19, 4)?
+  realLiquidBalance          NumericString(19, 4)?
+  liquidBalanceNoInflation   NumericString(19, 4)?
+  personalPriceLevel         Float8?
+  personalInflation          Float8?
+
+  runId Uuid
+  run   ForecastRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, month])
+  @@map("forecast_monthly_values")
+}
+
+model ForecastCategoryValue {
+  id                    Uuid                 @id @onCreate(uuid())
+  month                 String
+  category              String
+  fixed                 NumericString(19, 4)
+  variableRecurring     NumericString(19, 4)
+  variableReal          NumericString(19, 4)
+  variableNominal       NumericString(19, 4)
+  oneTime               NumericString(19, 4)
+  total                 NumericString(19, 4)
+  totalWithoutInflation NumericString(19, 4)
+  inflationImpact       NumericString(19, 4)
+  trendImpact           NumericString(19, 4)
+  annualInflationRate   Float8?
+  intermittent          Boolean
+
+  runId Uuid
+  run   ForecastRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, month, category])
+  @@map("forecast_category_values")
+}
+
+model ForecastModelEvaluation {
+  id              Uuid    @id @onCreate(uuid())
+  // Expense category, or '__INCOME__'
+  series          String
+  modelId         String
+  label           String
+  selected        Boolean
+  params          Jsonb?
+  validationCount Int     @default(0)
+  mae             Float8?
+  rmse            Float8?
+  wape            Float8?
+  bias            Float8?
+  mae3            Float8?
+  selectionReason String?
+
+  runId Uuid
+  run   ForecastRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, series, modelId])
+  @@map("forecast_model_evaluations")
+}
+
+// Monte Carlo result for a run. The run's fingerprint fixes the inputs; the
+// seed, simulation count and minimum balance (settingsKey) fix the rest.
+model ForecastSimulation {
+  id             Uuid              @id @onCreate(uuid())
+  // sha256 of { seed, simulations, minimumBalance }
+  settingsKey    String
+  seed           Int
+  simulations    Int
+  // 'CALIBRATED' | 'INDICATIVE' | 'INSUFFICIENT'
+  quality        String
+  residualMonths Int
+  // Monthly percentiles, risk probabilities, coverage, warnings, assumptions.
+  result         Jsonb
+  createdAt      TimestamptzString @default(now())
+
+  runId Uuid
+  run   ForecastRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, settingsKey], map: "forecast_simulations_identity_key")
+  @@map("forecast_simulations")
+}
+
+model FinancialGoal {
+  id                  Uuid                  @id @onCreate(uuid())
+  name                String
+  // GoalType (see forecasting/core/goals/goals.ts)
+  type                String
+  currency            String
+  targetAmount        NumericString(19, 4)
+  // Already set aside for this goal.
+  allocatedAmount     NumericString(19, 4)
+  // 'YYYY-MM-DD', or null for an open-ended goal.
+  targetDate          String?
+  // Lower numbers are funded first.
+  priority            Int
+  // 'SURPLUS' | 'FIXED'
+  fundingRule         String
+  monthlyContribution NumericString(19, 4)?
+  // Target is in today's money and rises with projected personal inflation.
+  inflationAdjusted   Boolean               @default(true)
+  // 'ACTIVE' | 'PAUSED' | 'ACHIEVED' | 'ARCHIVED'
+  status              String
+  createdAt           TimestamptzString     @default(now())
+  updatedAt           TimestamptzString     @default(now())
+
+  userId Uuid
+  user   User @relation(fields: [userId], references: [id])
+
+  predictions FinancialGoalPrediction[]
+
+  @@unique([userId, name])
+  @@index([userId, currency])
+  @@map("financial_goals")
+}
+
+// A goal's predicted outcome for one forecast run. Goals share surplus, so
+// goalsKey fingerprints every active goal in the currency plus the seed.
+model FinancialGoalPrediction {
+  id                      Uuid              @id @onCreate(uuid())
+  goalsKey                String
+  // GoalStatus from the deterministic forecast
+  status                  String
+  probability             Float8?
+  expectedCompletionMonth String?
+  result                  Jsonb
+  createdAt               TimestamptzString @default(now())
+
+  goalId Uuid
+  goal   FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  runId  Uuid
+  run    ForecastRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, runId, goalsKey], map: "financial_goal_predictions_identity_key")
+  @@map("financial_goal_predictions")
 }

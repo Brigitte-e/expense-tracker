@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/lib/transactions/format';
+import { formatCurrency, withSign } from '@/lib/transactions/format';
 
 // Statistics are per currency: amounts in different currencies never add up.
 
@@ -16,7 +16,7 @@ export function formatMoney(value: number, currency: string): string {
 export function formatSignedMoney(value: number, currency: string): string {
   const amount = formatCurrency(Math.abs(value), currency);
   if (value === 0) return amount;
-  return `${value > 0 ? '+' : '−'}${amount}`;
+  return withSign(value > 0 ? '+' : '−', amount);
 }
 
 /** For axis ticks: in full under 10,000, compact (12K) from there. */

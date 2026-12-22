@@ -1,0 +1,1035 @@
+[
+  {
+    "id": "table.forecast_category_values",
+    "label": "Create table \"forecast_category_values\"",
+    "summary": "Creates table \"forecast_category_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_category_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_category_values\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_category_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_category_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_category_values\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_category_values\" (\n  \"annualInflationRate\" float8,\n  \"category\" text NOT NULL,\n  \"fixed\" numeric(19,4) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"inflationImpact\" numeric(19,4) NOT NULL,\n  \"intermittent\" bool NOT NULL,\n  \"month\" text NOT NULL,\n  \"oneTime\" numeric(19,4) NOT NULL,\n  \"runId\" uuid NOT NULL,\n  \"total\" numeric(19,4) NOT NULL,\n  \"totalWithoutInflation\" numeric(19,4) NOT NULL,\n  \"trendImpact\" numeric(19,4) NOT NULL,\n  \"variableNominal\" numeric(19,4) NOT NULL,\n  \"variableReal\" numeric(19,4) NOT NULL,\n  \"variableRecurring\" numeric(19,4) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_category_values\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_category_values\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_category_values\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.forecast_model_evaluations",
+    "label": "Create table \"forecast_model_evaluations\"",
+    "summary": "Creates table \"forecast_model_evaluations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_model_evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_model_evaluations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_model_evaluations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_model_evaluations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_model_evaluations\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_model_evaluations\" (\n  \"bias\" float8,\n  \"id\" uuid NOT NULL,\n  \"label\" text NOT NULL,\n  \"mae\" float8,\n  \"mae3\" float8,\n  \"modelId\" text NOT NULL,\n  \"params\" jsonb,\n  \"rmse\" float8,\n  \"runId\" uuid NOT NULL,\n  \"selected\" bool NOT NULL,\n  \"selectionReason\" text,\n  \"series\" text NOT NULL,\n  \"validationCount\" int4 DEFAULT 0 NOT NULL,\n  \"wape\" float8,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_model_evaluations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_model_evaluations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_model_evaluations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.forecast_monthly_values",
+    "label": "Create table \"forecast_monthly_values\"",
+    "summary": "Creates table \"forecast_monthly_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_monthly_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_monthly_values\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_monthly_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_monthly_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_monthly_values\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_monthly_values\" (\n  \"accumulatedSavings\" numeric(19,4) NOT NULL,\n  \"expenses\" numeric(19,4) NOT NULL,\n  \"expensesWithoutInflation\" numeric(19,4) NOT NULL,\n  \"fixedExpenses\" numeric(19,4) NOT NULL,\n  \"fixedIncome\" numeric(19,4) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"income\" numeric(19,4) NOT NULL,\n  \"inflationImpact\" numeric(19,4) NOT NULL,\n  \"liquidBalance\" numeric(19,4),\n  \"liquidBalanceNoInflation\" numeric(19,4),\n  \"month\" text NOT NULL,\n  \"netCashFlow\" numeric(19,4) NOT NULL,\n  \"oneTimeIncome\" numeric(19,4) NOT NULL,\n  \"otherCashFlows\" numeric(19,4) NOT NULL,\n  \"personalInflation\" float8,\n  \"personalPriceLevel\" float8,\n  \"realLiquidBalance\" numeric(19,4),\n  \"runId\" uuid NOT NULL,\n  \"savings\" numeric(19,4) NOT NULL,\n  \"savingsRate\" float8,\n  \"step\" int4 NOT NULL,\n  \"variableExpenses\" numeric(19,4) NOT NULL,\n  \"variableIncome\" numeric(19,4) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_monthly_values\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_monthly_values\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_monthly_values\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.forecast_runs",
+    "label": "Create table \"forecast_runs\"",
+    "summary": "Creates table \"forecast_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_runs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_runs\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_runs\" (\n  \"asOf\" text NOT NULL,\n  \"completedAt\" timestamptz,\n  \"country\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"currency\" text NOT NULL,\n  \"dataQuality\" text NOT NULL,\n  \"error\" text,\n  \"fingerprint\" text NOT NULL,\n  \"firstMonth\" text NOT NULL,\n  \"horizon\" int4 NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"inputs\" jsonb NOT NULL,\n  \"modelVersion\" text NOT NULL,\n  \"origin\" text,\n  \"referenceMonth\" text,\n  \"scenarioKey\" text NOT NULL,\n  \"scenarioName\" text NOT NULL,\n  \"status\" text NOT NULL,\n  \"summary\" jsonb,\n  \"trainingFrom\" text,\n  \"trainingMonths\" int4 DEFAULT 0 NOT NULL,\n  \"trainingTo\" text,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_runs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_runs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.forecast_scenarios",
+    "label": "Create table \"forecast_scenarios\"",
+    "summary": "Creates table \"forecast_scenarios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "forecast_scenarios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"forecast_scenarios\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_scenarios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"forecast_scenarios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"forecast_scenarios\"",
+        "sql": "CREATE TABLE \"public\".\"forecast_scenarios\" (\n  \"base\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"id\" uuid NOT NULL,\n  \"name\" text NOT NULL,\n  \"overrides\" jsonb NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"forecast_scenarios\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_scenarios\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"forecast_scenarios\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_category_values.forecast_category_values_runId_month_category_key",
+    "label": "Add unique constraint on \"forecast_category_values\" (runId, month, category)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_category_values_runId_month_category_key",
+        "table": "forecast_category_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_category_values_runId_month_category_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_category_values_runId_month_category_key",
+          "public",
+          "\"public\".\"forecast_category_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_category_values_runId_month_category_key\" on \"forecast_category_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_category_values_runId_month_category_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_category_values\" ADD CONSTRAINT \"forecast_category_values_runId_month_category_key\" UNIQUE (\"runId\", \"month\", \"category\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_category_values_runId_month_category_key\" exists on (runId, month, category)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_category_values_runId_month_category_key",
+          "public",
+          "\"public\".\"forecast_category_values\"",
+          "u",
+          "[\"runId\",\"month\",\"category\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_model_evaluations.forecast_model_evaluations_runId_series_modelId_key",
+    "label": "Add unique constraint on \"forecast_model_evaluations\" (runId, series, modelId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_model_evaluations_runId_series_modelId_key",
+        "table": "forecast_model_evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_model_evaluations_runId_series_modelId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_model_evaluations_runId_series_modelId_key",
+          "public",
+          "\"public\".\"forecast_model_evaluations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_model_evaluations_runId_series_modelId_key\" on \"forecast_model_evaluations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_model_evaluations_runId_series_modelId_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_model_evaluations\" ADD CONSTRAINT \"forecast_model_evaluations_runId_series_modelId_key\" UNIQUE (\"runId\", \"series\", \"modelId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_model_evaluations_runId_series_modelId_key\" exists on (runId, series, modelId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_model_evaluations_runId_series_modelId_key",
+          "public",
+          "\"public\".\"forecast_model_evaluations\"",
+          "u",
+          "[\"runId\",\"series\",\"modelId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_monthly_values.forecast_monthly_values_runId_month_key",
+    "label": "Add unique constraint on \"forecast_monthly_values\" (runId, month)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_monthly_values_runId_month_key",
+        "table": "forecast_monthly_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_monthly_values_runId_month_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_monthly_values_runId_month_key",
+          "public",
+          "\"public\".\"forecast_monthly_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_monthly_values_runId_month_key\" on \"forecast_monthly_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_monthly_values_runId_month_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_monthly_values\" ADD CONSTRAINT \"forecast_monthly_values_runId_month_key\" UNIQUE (\"runId\", \"month\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_monthly_values_runId_month_key\" exists on (runId, month)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_monthly_values_runId_month_key",
+          "public",
+          "\"public\".\"forecast_monthly_values\"",
+          "u",
+          "[\"runId\",\"month\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_runs.forecast_runs_identity_key",
+    "label": "Add unique constraint on \"forecast_runs\" (userId, currency, scenarioKey, horizon, fingerprint)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_runs_identity_key",
+        "table": "forecast_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_runs_identity_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_runs_identity_key",
+          "public",
+          "\"public\".\"forecast_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_runs_identity_key\" on \"forecast_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_runs_identity_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_runs\" ADD CONSTRAINT \"forecast_runs_identity_key\" UNIQUE (\"userId\", \"currency\", \"scenarioKey\", \"horizon\", \"fingerprint\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_runs_identity_key\" exists on (userId, currency, scenarioKey, horizon, fingerprint)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_runs_identity_key",
+          "public",
+          "\"public\".\"forecast_runs\"",
+          "u",
+          "[\"userId\",\"currency\",\"scenarioKey\",\"horizon\",\"fingerprint\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.forecast_scenarios.forecast_scenarios_userId_name_key",
+    "label": "Add unique constraint on \"forecast_scenarios\" (userId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "forecast_scenarios_userId_name_key",
+        "table": "forecast_scenarios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"forecast_scenarios_userId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_scenarios_userId_name_key",
+          "public",
+          "\"public\".\"forecast_scenarios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"forecast_scenarios_userId_name_key\" on \"forecast_scenarios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"forecast_scenarios_userId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_scenarios\" ADD CONSTRAINT \"forecast_scenarios_userId_name_key\" UNIQUE (\"userId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"forecast_scenarios_userId_name_key\" exists on (userId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "forecast_scenarios_userId_name_key",
+          "public",
+          "\"public\".\"forecast_scenarios\"",
+          "u",
+          "[\"userId\",\"name\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_category_values.forecast_category_values_runId_idx_a6016437",
+    "label": "Create index \"forecast_category_values_runId_idx_a6016437\" on \"forecast_category_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_category_values_runId_idx_a6016437",
+        "table": "forecast_category_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_category_values_runId_idx_a6016437\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_category_values_runId_idx_a6016437\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_category_values_runId_idx_a6016437\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_category_values_runId_idx_a6016437\"",
+        "sql": "CREATE INDEX \"forecast_category_values_runId_idx_a6016437\" ON \"public\".\"forecast_category_values\" (\"runId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_category_values_runId_idx_a6016437\" exists on \"forecast_category_values\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_category_values_runId_idx_a6016437\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_category_values\"",
+          "btree",
+          "[\"runId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_model_evaluations.forecast_model_evaluations_runId_idx_a6016437",
+    "label": "Create index \"forecast_model_evaluations_runId_idx_a6016437\" on \"forecast_model_evaluations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_model_evaluations_runId_idx_a6016437",
+        "table": "forecast_model_evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_model_evaluations_runId_idx_a6016437\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_model_evaluations_runId_idx_a6016437\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_model_evaluations_runId_idx_a6016437\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_model_evaluations_runId_idx_a6016437\"",
+        "sql": "CREATE INDEX \"forecast_model_evaluations_runId_idx_a6016437\" ON \"public\".\"forecast_model_evaluations\" (\"runId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_model_evaluations_runId_idx_a6016437\" exists on \"forecast_model_evaluations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_model_evaluations_runId_idx_a6016437\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_model_evaluations\"",
+          "btree",
+          "[\"runId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_monthly_values.forecast_monthly_values_runId_idx_a6016437",
+    "label": "Create index \"forecast_monthly_values_runId_idx_a6016437\" on \"forecast_monthly_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_monthly_values_runId_idx_a6016437",
+        "table": "forecast_monthly_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_monthly_values_runId_idx_a6016437\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_monthly_values_runId_idx_a6016437\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_monthly_values_runId_idx_a6016437\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_monthly_values_runId_idx_a6016437\"",
+        "sql": "CREATE INDEX \"forecast_monthly_values_runId_idx_a6016437\" ON \"public\".\"forecast_monthly_values\" (\"runId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_monthly_values_runId_idx_a6016437\" exists on \"forecast_monthly_values\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_monthly_values_runId_idx_a6016437\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_monthly_values\"",
+          "btree",
+          "[\"runId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_runs.forecast_runs_lookup_idx",
+    "label": "Create index \"forecast_runs_lookup_idx\" on \"forecast_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_runs_lookup_idx",
+        "table": "forecast_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_runs_lookup_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs_lookup_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_runs_lookup_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_runs_lookup_idx\"",
+        "sql": "CREATE INDEX \"forecast_runs_lookup_idx\" ON \"public\".\"forecast_runs\" (\"userId\", \"currency\", \"scenarioKey\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_runs_lookup_idx\" exists on \"forecast_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs_lookup_idx\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_runs\"",
+          "btree",
+          "[\"userId\",\"currency\",\"scenarioKey\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_runs.forecast_runs_userId_idx_a489d58a",
+    "label": "Create index \"forecast_runs_userId_idx_a489d58a\" on \"forecast_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_runs_userId_idx_a489d58a",
+        "table": "forecast_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_runs_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_runs_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_runs_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"forecast_runs_userId_idx_a489d58a\" ON \"public\".\"forecast_runs\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_runs_userId_idx_a489d58a\" exists on \"forecast_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_runs_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_runs\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.forecast_scenarios.forecast_scenarios_userId_idx_a489d58a",
+    "label": "Create index \"forecast_scenarios_userId_idx_a489d58a\" on \"forecast_scenarios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "forecast_scenarios_userId_idx_a489d58a",
+        "table": "forecast_scenarios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"forecast_scenarios_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_scenarios_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"forecast_scenarios_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"forecast_scenarios_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"forecast_scenarios_userId_idx_a489d58a\" ON \"public\".\"forecast_scenarios\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"forecast_scenarios_userId_idx_a489d58a\" exists on \"forecast_scenarios\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"forecast_scenarios_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"forecast_scenarios\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_category_values.forecast_category_values_runId_fkey",
+    "label": "Add foreign key \"forecast_category_values_runId_fkey\" on \"forecast_category_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_category_values_runId_fkey",
+        "table": "forecast_category_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_category_values_runId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_category_values_runId_fkey",
+          "public",
+          "\"public\".\"forecast_category_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_category_values_runId_fkey\" on \"forecast_category_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_category_values_runId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_category_values\"\nADD CONSTRAINT \"forecast_category_values_runId_fkey\"\nFOREIGN KEY (\"runId\")\nREFERENCES \"public\".\"forecast_runs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_category_values_runId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_category_values_runId_fkey",
+          "public",
+          "\"public\".\"forecast_category_values\"",
+          "f",
+          "[\"runId\"]",
+          "\"public\".\"forecast_runs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_model_evaluations.forecast_model_evaluations_runId_fkey",
+    "label": "Add foreign key \"forecast_model_evaluations_runId_fkey\" on \"forecast_model_evaluations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_model_evaluations_runId_fkey",
+        "table": "forecast_model_evaluations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_model_evaluations_runId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_model_evaluations_runId_fkey",
+          "public",
+          "\"public\".\"forecast_model_evaluations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_model_evaluations_runId_fkey\" on \"forecast_model_evaluations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_model_evaluations_runId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_model_evaluations\"\nADD CONSTRAINT \"forecast_model_evaluations_runId_fkey\"\nFOREIGN KEY (\"runId\")\nREFERENCES \"public\".\"forecast_runs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_model_evaluations_runId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_model_evaluations_runId_fkey",
+          "public",
+          "\"public\".\"forecast_model_evaluations\"",
+          "f",
+          "[\"runId\"]",
+          "\"public\".\"forecast_runs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_monthly_values.forecast_monthly_values_runId_fkey",
+    "label": "Add foreign key \"forecast_monthly_values_runId_fkey\" on \"forecast_monthly_values\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_monthly_values_runId_fkey",
+        "table": "forecast_monthly_values"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_monthly_values_runId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_monthly_values_runId_fkey",
+          "public",
+          "\"public\".\"forecast_monthly_values\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_monthly_values_runId_fkey\" on \"forecast_monthly_values\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_monthly_values_runId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_monthly_values\"\nADD CONSTRAINT \"forecast_monthly_values_runId_fkey\"\nFOREIGN KEY (\"runId\")\nREFERENCES \"public\".\"forecast_runs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_monthly_values_runId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_monthly_values_runId_fkey",
+          "public",
+          "\"public\".\"forecast_monthly_values\"",
+          "f",
+          "[\"runId\"]",
+          "\"public\".\"forecast_runs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_runs.forecast_runs_userId_fkey",
+    "label": "Add foreign key \"forecast_runs_userId_fkey\" on \"forecast_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_runs_userId_fkey",
+        "table": "forecast_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_runs_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_runs_userId_fkey",
+          "public",
+          "\"public\".\"forecast_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_runs_userId_fkey\" on \"forecast_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_runs_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_runs\"\nADD CONSTRAINT \"forecast_runs_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_runs_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_runs_userId_fkey",
+          "public",
+          "\"public\".\"forecast_runs\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.forecast_scenarios.forecast_scenarios_userId_fkey",
+    "label": "Add foreign key \"forecast_scenarios_userId_fkey\" on \"forecast_scenarios\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "forecast_scenarios_userId_fkey",
+        "table": "forecast_scenarios"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"forecast_scenarios_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "forecast_scenarios_userId_fkey",
+          "public",
+          "\"public\".\"forecast_scenarios\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"forecast_scenarios_userId_fkey\" on \"forecast_scenarios\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"forecast_scenarios_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"forecast_scenarios\"\nADD CONSTRAINT \"forecast_scenarios_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"forecast_scenarios_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "forecast_scenarios_userId_fkey",
+          "public",
+          "\"public\".\"forecast_scenarios\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

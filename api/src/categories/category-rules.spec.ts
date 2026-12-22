@@ -58,4 +58,13 @@ describe('matchCategory', () => {
     expect(matchCategory('Uber Eats', rules)).toBe('RESTAURANTS');
     expect(matchCategory('Uber Eats', rules.reverse())).toBe('RESTAURANTS');
   });
+
+  it('matches Spanish tax agency payments to TAXES', () => {
+    expect(
+      matchCategory('Agencia Tributaria (AEAT)', SEED_CATEGORY_RULES),
+    ).toBe('TAXES');
+    expect(matchCategory('AEAT MODELO 130', SEED_CATEGORY_RULES)).toBe(
+      'TAXES',
+    );
+  });
 });

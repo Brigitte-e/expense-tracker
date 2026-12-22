@@ -1,0 +1,59 @@
+{
+  "currency": "EUR",
+  "historicalData": {
+    "totalTransactions": 1228,
+    "completedTransactions": 1201,
+    "revertedTransactions": 26,
+    "pendingTransactions": 1,
+    "totalSalary": 79899.58,
+    "otherIncomingPayments": 973.81,
+    "totalRefunds": 696.72,
+    "totalOutflowsIncludingFees": 74439.01,
+    "totalFees": 15.81,
+    "closingBalance": 7131.10
+  },
+  "training": {
+    "from": "2026-06",
+    "to": "2026-11",
+    "referencePriceMonth": "2026-10",
+    "selectedModel": "NAIVE",
+    "validationObservations": 3,
+    "modelMAE": {
+      "naive": 310.286809,
+      "exponentialSmoothing": 749.543895,
+      "movingAverage3": 751.940609,
+      "historicalMean": 1076.798434
+    }
+  },
+  "realResiduals": {
+    "months": ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
+    "values": [5297.89, 3683.84, 3512.52, 3325.57, 2682.56, 2581.66]
+  },
+  "forecastParameters": {
+    "monthlyIncome": 3751.17,
+    "monthlyFixedExpenses": 1088.00,
+    "monthlyRealVariableExpenses": 2581.66,
+    "annualInflation": 0.041,
+    "annualIncomeGrowth": 0,
+    "startingBalance": 7322.70,
+    "horizonMonths": 12
+  },
+  "expectedForecast": {
+    "firstMonth": {
+      "income": 3751.17,
+      "expenses": 3678.32,
+      "savings": 72.85
+    },
+    "annual": {
+      "income": 45014.04,
+      "expenses": 44719.71,
+      "savings": 294.33,
+      "closingBalance": 7617.03
+    },
+    "withoutInflation": {
+      "annualSavings": 978.12,
+      "closingBalance": 8300.82
+    },
+    "annualInflationImpact": 683.79
+  }
+}
