@@ -2,7 +2,7 @@ import { addMonths, monthRange, type MonthKey } from '../calendar';
 import type { Minor } from '../money';
 import type { DataQuality, Warning } from '../aggregate/monthly';
 import { dataQualityFor } from '../aggregate/monthly';
-import { priceAt, type PriceSource, type ResolvedPriceSeries } from './price-series';
+import { annualRateAt, priceAt, type PriceSource, type ResolvedPriceSeries } from './price-series';
 
 export interface CategoryMonth {
   month: MonthKey;
@@ -24,7 +24,7 @@ export interface PersonalIndexPoint {
   index: number;
   monthOverMonth: number | null;
   yearOverYear: number | null;
-  /** Year-over-year change of the official general index. */
+  /** Annual inflation of the official general index: the published rate, else from the index. */
   officialYearOverYear: number | null;
   /** True if any category price in this month is a carried-forward value. */
   stale: boolean;
@@ -33,7 +33,7 @@ export interface PersonalIndexPoint {
 export interface CategoryContribution {
   category: string;
   weight: number;
-  /** Year-over-year change of the category's price index. */
+  /** Annual inflation of the category: the published rate, else from its index. */
   categoryInflation: number | null;
   /** Share of personal YoY inflation from this category (sums to the total). */
   contribution: number | null;
@@ -199,15 +199,12 @@ export function computePersonalInflation(input: PersonalInflationInput): Persona
   const points: PersonalIndexPoint[] = [...indexByMonth].map(([month, { index, stale }]) => {
     const previous = indexByMonth.get(addMonths(month, -1));
     const yearAgo = indexByMonth.get(addMonths(month, -12));
-    const officialNow = general ? priceAt(general, month, 0) : null;
-    const officialBefore = general ? priceAt(general, addMonths(month, -12), 0) : null;
     return {
       month,
       index,
       monthOverMonth: previous ? index / previous.index - 1 : null,
       yearOverYear: yearAgo ? index / yearAgo.index - 1 : null,
-      officialYearOverYear:
-        officialNow && officialBefore ? officialNow.value / officialBefore.value - 1 : null,
+      officialYearOverYear: general ? annualRateAt(general, month) : null,
       stale,
     };
   });
@@ -237,7 +234,9 @@ export function computePersonalInflation(input: PersonalInflationInput): Persona
     return {
       category: row.category,
       weight,
-      categoryInflation: now && before ? now.value / before.value - 1 : null,
+      // The published rate; `contribution` stays on index levels so the
+      // contributions still add up to the personal rate exactly.
+      categoryInflation: annualRateAt(row.series, latest.month, carry),
       contribution:
         now && before ? (weight * (now.value - before.value)) / row.base / indexBefore : null,
       source: row.series.source,

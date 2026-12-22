@@ -35,6 +35,8 @@ export interface ResolvedPriceSeries {
   /** Observed index values by month (empty for manual assumptions). */
   points: ReadonlyMap<MonthKey, number>;
   statuses: ReadonlyMap<MonthKey, string>;
+  /** Official year-over-year rates by month, as published (fractions). */
+  annualRates: ReadonlyMap<MonthKey, number>;
   firstPeriod: MonthKey | null;
   latestPeriod: MonthKey | null;
   /** Annual rate behind a MANUAL_ASSUMPTION series. */
@@ -53,7 +55,10 @@ export interface PriceLookup {
 export class PriceIndexStore {
   readonly indexBase: string | null;
   readonly warnings: string[] = [];
-  private readonly series = new Map<string, Map<MonthKey, { index: number; status: string | null }>>();
+  private readonly series = new Map<
+    string,
+    Map<MonthKey, { index: number; status: string | null; annualRate: number | null }>
+  >();
 
   constructor(observations: readonly PriceObservation[]) {
     const bases = new Map<string, number>();
@@ -80,7 +85,11 @@ export class PriceIndexStore {
         continue;
       }
       const points = this.series.get(observation.coicop) ?? new Map();
-      points.set(observation.period, { index: observation.index, status: observation.status });
+      points.set(observation.period, {
+        index: observation.index,
+        status: observation.status,
+        annualRate: observation.annualRate,
+      });
       this.series.set(observation.coicop, points);
     }
   }
@@ -108,6 +117,14 @@ export class PriceIndexStore {
     }
     return result;
   }
+
+  annualRates(code: string): Map<MonthKey, number> {
+    const result = new Map<MonthKey, number>();
+    for (const [month, point] of this.series.get(code) ?? []) {
+      if (point.annualRate !== null) result.set(month, point.annualRate);
+    }
+    return result;
+  }
 }
 
 function seriesFrom(
@@ -126,6 +143,7 @@ function seriesFrom(
     indexBase: store.indexBase,
     points,
     statuses: store.statuses(code),
+    annualRates: store.annualRates(code),
     firstPeriod: months[0] ?? null,
     latestPeriod: months[months.length - 1] ?? null,
     manualAnnualRate: null,
@@ -151,6 +169,7 @@ export function resolveCategorySeries(
       indexBase: null,
       points: new Map(),
       statuses: new Map(),
+      annualRates: new Map(),
       firstPeriod: null,
       latestPeriod: null,
       manualAnnualRate: null,
@@ -173,6 +192,7 @@ export function resolveCategorySeries(
     indexBase: null,
     points: new Map(),
     statuses: new Map(),
+    annualRates: new Map(),
     firstPeriod: null,
     latestPeriod: null,
     manualAnnualRate,
@@ -229,10 +249,31 @@ export function rebase(
   return new Map([...points].map(([key, value]) => [key, (value / base) * 100]));
 }
 
-/** Year-over-year change of a series in `month`, from index levels. */
-export function yearOverYear(series: ResolvedPriceSeries, month: MonthKey): number | null {
-  const now = priceAt(series, month, 0);
-  const before = priceAt(series, addMonths(month, -12), 0);
+/**
+ * Year-over-year change of a series in `month`, from index levels. With
+ * `maxCarryMonths` > 0 either end may use a carried-forward value.
+ */
+export function yearOverYear(
+  series: ResolvedPriceSeries,
+  month: MonthKey,
+  maxCarryMonths = 0,
+): number | null {
+  const now = priceAt(series, month, maxCarryMonths);
+  const before = priceAt(series, addMonths(month, -12), maxCarryMonths);
   return now && before ? now.value / before.value - 1 : null;
 }
 
+/**
+ * Annual inflation of a series in `month`: the officially published rate when
+ * there is one, else the year-over-year change of the index levels (e.g. the
+ * rate is published later than the index, or `month` is carried forward).
+ * Manual assumptions return their rate.
+ */
+export function annualRateAt(
+  series: ResolvedPriceSeries,
+  month: MonthKey,
+  maxCarryMonths = 0,
+): number | null {
+  if (series.source === 'MANUAL_ASSUMPTION') return series.manualAnnualRate;
+  return series.annualRates.get(month) ?? yearOverYear(series, month, maxCarryMonths);
+}

@@ -6,6 +6,7 @@ import { fallbackChain, resolveMappings } from './mapping';
 import { computePersonalInflation } from './personal';
 import {
   PriceIndexStore,
+  annualRateAt,
   priceAt,
   rebase,
   resolveCategorySeries,
@@ -165,6 +166,23 @@ describe('mapping and price series', () => {
     const b = priceAt(series, '2027-01')!.value;
     expect(b / a).toBeCloseTo(1.12, 12);
   });
+
+  it('prefers the published annual rate and falls back to index year-over-year', () => {
+    const store = new PriceIndexStore([
+      obs('CP01', '2025-01', 100),
+      obs('CP01', '2025-02', 100),
+      { ...obs('CP01', '2026-01', 103.94), annualRate: 0.04 },
+      obs('CP01', '2026-02', 105),
+    ]);
+    const series = resolveCategorySeries(mapping('GROCERIES', 'CP01'), store);
+    expect(series.annualRates.get('2026-01')).toBe(0.04);
+    expect(annualRateAt(series, '2026-01')).toBe(0.04);
+    expect(annualRateAt(series, '2026-02')).toBeCloseTo(0.05, 12);
+    expect(annualRateAt(series, '2025-06')).toBeNull();
+
+    const manual = resolveCategorySeries(mapping('X', 'CP01'), new PriceIndexStore([]), 0.12);
+    expect(annualRateAt(manual, '2026-01')).toBe(0.12);
+  });
 });
 
 describe('historical real-terms normalization', () => {
@@ -288,6 +306,34 @@ describe('personal inflation (Laspeyres)', () => {
     const contributionSum = result.contributions.reduce((sum, c) => sum + (c.contribution ?? 0), 0);
     expect(contributionSum).toBeCloseTo(result.latest!.yearOverYear!, 12);
     expect(result.contributions.find((c) => c.category === 'GROCERIES')!.categoryInflation).toBeCloseTo(0.06, 10);
+  });
+
+  it('reports published annual rates for the official and category figures', () => {
+    const published = (observations: PriceObservation[], annualRate: number) =>
+      observations.map((o) => (o.period === '2026-06' ? { ...o, annualRate } : o));
+    const withRates = new PriceIndexStore([
+      ...published(growing('CP01', '2024-01', '2026-06', annualToMonthly(0.06)), 0.061),
+      ...growing('CP11', '2024-01', '2026-06', annualToMonthly(0.02)),
+      ...published(growing('TOTAL', '2024-01', '2026-06', annualToMonthly(0.03)), 0.031),
+    ]);
+    const result = computePersonalInflation({
+      months,
+      seriesByCategory: new Map([
+        ['GROCERIES', resolveCategorySeries(mapping('GROCERIES', 'CP01'), withRates)],
+        ['RESTAURANTS', resolveCategorySeries(mapping('RESTAURANTS', 'CP11'), withRates)],
+      ]),
+      general: resolveCategorySeries(mapping('ALL', null), withRates),
+    });
+    expect(result.latest!.month).toBe('2026-06');
+    expect(result.latest!.officialYearOverYear).toBe(0.031);
+    // Earlier months have no published rate and fall back to the index.
+    expect(result.points.find((p) => p.month === '2026-05')!.officialYearOverYear).toBeCloseTo(0.03, 10);
+    const byCategory = new Map(result.contributions.map((c) => [c.category, c]));
+    expect(byCategory.get('GROCERIES')!.categoryInflation).toBe(0.061);
+    expect(byCategory.get('RESTAURANTS')!.categoryInflation).toBeCloseTo(0.02, 10);
+    // Contributions stay on index levels, so they still add up exactly.
+    const contributionSum = result.contributions.reduce((sum, c) => sum + (c.contribution ?? 0), 0);
+    expect(contributionSum).toBeCloseTo(result.latest!.yearOverYear!, 12);
   });
 
   it('prefers the newest month with actual (not carried-forward) prices as latest', () => {

@@ -1,7 +1,7 @@
 import { addMonths, dayKeyInZone, monthOfDay } from '../forecasting/core/calendar';
 import { COICOP_DIVISIONS, DEFAULT_SYNC_CODES, GENERAL_INDEX } from '../forecasting/core/inflation/mapping';
 import type { PersonalInflationResult } from '../forecasting/core/inflation/personal';
-import { yearOverYear, type PriceObservation } from '../forecasting/core/inflation/price-series';
+import { annualRateAt, type PriceObservation } from '../forecasting/core/inflation/price-series';
 import { minorToCents, roundCents, roundRate } from '../forecasting/core/money';
 import type {
   CategoryMappingDto,
@@ -55,8 +55,8 @@ export function toCategoryMappingDtos(context: InflationContext): CategoryMappin
     const series = context.seriesByCategory.get(mapping.category);
     const latestPeriod = series?.latestPeriod ?? null;
     let latestAnnualRate: number | null = null;
-    if (series && latestPeriod) latestAnnualRate = yearOverYear(series, latestPeriod);
     if (series?.source === 'MANUAL_ASSUMPTION') latestAnnualRate = series.manualAnnualRate;
+    else if (series && latestPeriod) latestAnnualRate = annualRateAt(series, latestPeriod);
     return {
       category: mapping.category,
       coicop: mapping.coicop,
